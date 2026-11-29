@@ -2,91 +2,83 @@ import type {
   ContextScore,
   ContextScoringConfig,
   HistoricalCalculation,
+  PricingInput,
   PricingResult,
 } from "./types";
-
-type Comparable = {
-  distance: number;
-  price: number;
-};
 
 function isPresent(value: unknown) {
   return value !== undefined && value !== null && value !== "";
 }
 
-function getNumericValue(value: unknown) {
-  return typeof value === "number" && Number.isFinite(value)
-    ? value
+function getFeatureValue(
+  input: PricingInput,
+  field: ContextScoringConfig["fields"][number],
+): number | undefined {
+  const value = input[field.id];
+
+  if (field.type === "number") {
+    return typeof value === "number" && Number.isFinite(value)
+      ? value
+      : undefined;
+  }
+
+  if (typeof value !== "string") {
+    return undefined;
+  }
+
+  const score = field.categoryScores?.[value];
+  return typeof score === "number" && Number.isFinite(score)
+    ? score
     : undefined;
 }
 
-function getComparableDistance(
-  currentInput: Record<string, unknown>,
-  historicalInput: Record<string, unknown>,
+function normalizeProjectScores(
+  inputs: PricingInput[],
   config: ContextScoringConfig,
-): number | undefined {
-  const activeFields = config.fields.filter((field) =>
-    isPresent(currentInput[field.id]),
-  );
-  const totalWeight = activeFields.reduce(
-    (sum, field) => sum + field.weight,
+): number[] {
+  const normalizedFields = config.fields.map((field) => {
+    const values = inputs.map((input) => getFeatureValue(input, field));
+    const presentValues = values.filter(
+      (value): value is number => value !== undefined,
+    );
+    const mean = presentValues.length > 0
+      ? presentValues.reduce((sum, value) => sum + value, 0) /
+        presentValues.length
+      : 0;
+    const variance = presentValues.length > 0
+      ? presentValues.reduce((sum, value) => sum + (value - mean) ** 2, 0) /
+        presentValues.length
+      : 0;
+    const standardDeviation = Math.sqrt(variance);
+
+    return {
+      field,
+      values,
+      mean,
+      standardDeviation,
+    };
+  });
+
+  const totalWeight = normalizedFields.reduce(
+    (sum, item) => sum + item.field.weight,
     0,
   );
 
   if (totalWeight <= 0) {
-    return undefined;
+    return inputs.map(() => 0);
   }
 
-  let coveredWeight = 0;
-  let weightedSquaredDistance = 0;
+  return inputs.map((_, projectIndex) =>
+    normalizedFields.reduce((score, item) => {
+      const value = item.values[projectIndex];
+      // Missing optional attributes contribute the cohort average (z = 0).
+      const zScore = value === undefined || item.standardDeviation === 0
+        ? 0
+        : (value - item.mean) / item.standardDeviation;
 
-  for (const field of activeFields) {
-    const currentValue = currentInput[field.id];
-    const historicalValue = historicalInput[field.id];
-
-    if (!isPresent(historicalValue)) {
-      continue;
-    }
-
-    let distance: number;
-
-    if (field.type === "number") {
-      const currentNumber = getNumericValue(currentValue);
-      const historicalNumber = getNumericValue(historicalValue);
-
-      if (currentNumber === undefined || historicalNumber === undefined) {
-        continue;
-      }
-
-      const scale = Math.max(
-        Math.abs(currentNumber),
-        Math.abs(historicalNumber),
-        field.minimumScale ?? 1,
-      );
-      distance = Math.min(
-        Math.abs(currentNumber - historicalNumber) / scale,
-        1,
-      );
-    } else {
-      if (
-        typeof currentValue !== "string" ||
-        typeof historicalValue !== "string"
-      ) {
-        continue;
-      }
-
-      distance = currentValue === historicalValue ? 0 : 1;
-    }
-
-    coveredWeight += field.weight;
-    weightedSquaredDistance += field.weight * distance ** 2;
-  }
-
-  if (coveredWeight / totalWeight < config.minimumCoverage) {
-    return undefined;
-  }
-
-  return Math.sqrt(weightedSquaredDistance / coveredWeight);
+      return score + zScore * item.field.weight / totalWeight;
+    }, 0),
+  );
 }
 
 function unavailableScore(
@@ -102,19 +94,23 @@ function unavailableScore(
   };
 }
 
+function getHistoricalPrice(sample: HistoricalCalculation) {
+  return sample.observedPrice ?? sample.suggestedTotal;
+}
+
 export function applyContextScore(
   result: PricingResult,
   input: object,
   history: HistoricalCalculation[],
   config: ContextScoringConfig,
 ): PricingResult {
-  const currentInput = input as Record<string, unknown>;
+  const currentInput = input as PricingInput;
   const basePrice = result.suggestedTotal;
-  const activeFields = config.fields.some((field) =>
+  const hasComparableInput = config.fields.some((field) =>
     isPresent(currentInput[field.id]),
   );
 
-  if (!activeFields) {
+  if (!hasComparableInput) {
     return {
       ...result,
       contextScore: unavailableScore(
@@ -124,25 +120,32 @@ export function applyContextScore(
     };
   }
 
-  const peers: Comparable[] = history
-    .filter((sample) =>
-      sample.currency === config.currency &&
+  const compatibleHistory = history.filter((sample) => {
+    const price = getHistoricalPrice(sample);
+    return sample.currency === config.currency &&
       sample.calculatorVersion === config.calculatorVersion &&
-      Number.isFinite(sample.suggestedTotal) &&
-      sample.suggestedTotal >= 0,
-    )
-    .map((sample) => ({
-      distance: getComparableDistance(
-        currentInput,
-        sample.inputSnapshot,
-        config,
-      ),
-      price: sample.suggestedTotal,
+      typeof price === "number" &&
+      Number.isFinite(price) &&
+      price >= 0;
+  });
+
+  const projects = [
+    ...compatibleHistory.map((sample) => sample.inputSnapshot),
+    currentInput,
+  ];
+  const scores = normalizeProjectScores(projects, config);
+  const currentScore = scores[scores.length - 1];
+
+  const peers = compatibleHistory
+    .map((sample, index) => ({
+      score: scores[index],
+      price: getHistoricalPrice(sample)!,
     }))
-    .filter((peer): peer is Comparable =>
-      peer.distance !== undefined &&
-      peer.distance <= config.maximumDistance,
-    )
+    .map((peer) => ({
+      ...peer,
+      distance: Math.abs(peer.score - currentScore),
+    }))
+    .filter((peer) => peer.distance <= config.maximumDistance)
     .sort((left, right) => left.distance - right.distance)
     .slice(0, config.maximumPeers);
 
@@ -164,35 +167,36 @@ export function applyContextScore(
     };
   }
 
-  const mean = peers.reduce((sum, peer) => sum + peer.price, 0) /
+  // The score distance is measured in cohort-standardized composite-score units.
+  const distanceSmoothing = config.distanceSmoothing ?? 0.1;
+  const weightedPriceTotal = peers.reduce((sum, peer) => {
+    const distance = Math.abs(peer.score - currentScore);
+    const weight = 1 / (distance + distanceSmoothing);
+    return sum + peer.price * weight;
+  }, 0);
+  const totalWeight = peers.reduce((sum, peer) => {
+    const distance = Math.abs(peer.score - currentScore);
+    return sum + 1 / (distance + distanceSmoothing);
+  }, 0);
+  const meanPrice = weightedPriceTotal / totalWeight;
+  const unweightedMean = peers.reduce((sum, peer) => sum + peer.price, 0) /
     peers.length;
   const variance = peers.reduce(
-    (sum, peer) => sum + (peer.price - mean) ** 2,
+    (sum, peer) => sum + (peer.price - unweightedMean) ** 2,
     0,
-  ) / (peers.length - 1);
+  ) / peers.length;
   const standardDeviation = Math.sqrt(variance);
-
-  if (!Number.isFinite(standardDeviation) || standardDeviation === 0) {
-    return {
-      ...result,
-      contextScore: unavailableScore(
-        "zero-variance",
-        basePrice,
-        peers.length,
-      ),
-    };
-  }
 
   const suggestedPrice = Math.max(
     result.subtotal,
     Math.round(
-      basePrice + config.calibrationFactor * (mean - basePrice),
+      basePrice + config.calibrationFactor * (meanPrice - basePrice),
     ),
   );
   const contextScore: ContextScore = {
     status: "available",
-    score: (basePrice - mean) / standardDeviation,
-    meanPrice: Math.round(mean),
+    score: currentScore,
+    meanPrice: Math.round(meanPrice),
     standardDeviation,
     peerCount: peers.length,
     basePrice,

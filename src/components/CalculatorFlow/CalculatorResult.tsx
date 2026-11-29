@@ -38,8 +38,8 @@ function formatMoney(
 
 type CalculatorResultProps = {
   result: PricingResult;
-  adjustedTotal?: number;
-  onAdjustedTotalChange?: (value: number) => void;
+  adjustedTotal?: number | null;
+  onAdjustedTotalChange?: (value?: number) => void;
   onSave: (projectName: string) => Promise<boolean>;
   saveStatus?: "saving" | "saved";
   saveError?: string;
@@ -54,7 +54,7 @@ export function CalculatorResult({
   saveError,
 }: CalculatorResultProps) {
   const [localEditedTotal, setLocalEditedTotal] = useState(
-    result.total / 100,
+    String(result.total / 100),
   );
   const [projectName, setProjectName] = useState("");
   const [projectNameError, setProjectNameError] = useState<string>();
@@ -63,10 +63,15 @@ export function CalculatorResult({
     breakdown,
   } = result;
 
-  const editedTotal = adjustedTotal ?? localEditedTotal;
-  const displayedTotal = Number.isFinite(editedTotal)
+  const editedTotal = adjustedTotal === null
+    ? undefined
+    : adjustedTotal ?? Number(localEditedTotal);
+  const displayedTotal = typeof editedTotal === "number" && Number.isFinite(editedTotal)
     ? Math.round(editedTotal * 100)
     : result.total;
+  const inputValue = adjustedTotal === null
+    ? ""
+    : adjustedTotal ?? localEditedTotal;
 
   async function handleProjectSave() {
     const normalizedProjectName = projectName.trim();
@@ -110,7 +115,7 @@ export function CalculatorResult({
         {result.contextScore?.status === "available" && (
           <Stack spacing={0.25} sx={{ mt: 1 }}>
             <Typography variant="body2" color="text.secondary">
-              Score {new Intl.NumberFormat("pt-BR", {
+              Índice do projeto {new Intl.NumberFormat("pt-BR", {
                 signDisplay: "always",
                 minimumFractionDigits: 1,
                 maximumFractionDigits: 1,
@@ -118,7 +123,7 @@ export function CalculatorResult({
                 ? "acima"
                 : result.contextScore.score < 0
                   ? "abaixo"
-                  : "na média"} dos projetos semelhantes
+                  : "na média"} do conjunto histórico
             </Typography>
             <Typography variant="caption" color="text.secondary">
               Preço-base: {formatMoney(result.contextScore.basePrice)} · referência: {formatMoney(result.contextScore.meanPrice)} em {result.contextScore.peerCount} projetos
@@ -138,16 +143,23 @@ export function CalculatorResult({
           className="touch-field"
           label="Ajustar preço sugerido"
           type="number"
-          value={editedTotal}
+          value={inputValue}
           onChange={(event) => {
-            const value = Number(event.target.value);
-            setLocalEditedTotal(value);
-            onAdjustedTotalChange?.(value);
+            const rawValue = event.target.value;
+            const value = rawValue.trim() === ""
+              ? undefined
+              : Number(rawValue);
+            setLocalEditedTotal(rawValue);
+            onAdjustedTotalChange?.(
+              value !== undefined && Number.isFinite(value)
+                ? value
+                : undefined,
+            );
           }}
           slotProps={{
             htmlInput: { min: 0, step: 0.01 },
           }}
-          helperText="Ajuste o valor sugerido se necessário."
+          helperText="Se deixar em branco, será usado o preço calculado."
           fullWidth
           sx={{ mt: 2 }}
         />

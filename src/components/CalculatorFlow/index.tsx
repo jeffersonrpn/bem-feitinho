@@ -57,7 +57,7 @@ type StoredCalculatorFlow = {
   calculatorId: string;
   values: Record<string, unknown>;
   result: PricingResult;
-  adjustedTotal?: number;
+  adjustedTotal?: number | null;
 };
 
 const CALCULATOR_FLOW_STATE_KEY = "bem-feitinho:calculator-flow";
@@ -113,7 +113,7 @@ export function CalculatorFlow({
       PricingResult | undefined
     >();
   const [adjustedTotal, setAdjustedTotal] =
-    useState<number | undefined>();
+    useState<number | null>();
   const [formValues, setFormValues] =
     useState<Record<string, unknown>>();
   const [saveStatus, setSaveStatus] =
@@ -330,8 +330,8 @@ export function CalculatorFlow({
     router.push("/calculadora");
   }
 
-  function handleAdjustedTotalChange(value: number) {
-    setAdjustedTotal(value);
+  function handleAdjustedTotalChange(value?: number) {
+    setAdjustedTotal(value ?? null);
 
     if (!selectedCalculator || !currentResult || !currentFormValues) {
       return;
@@ -342,7 +342,7 @@ export function CalculatorFlow({
         calculatorId: selectedCalculator.id,
         values: currentFormValues,
         result: currentResult,
-        adjustedTotal: value,
+        adjustedTotal: value ?? null,
       }),
     );
   }

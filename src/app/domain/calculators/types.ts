@@ -55,6 +55,9 @@ export type ContextSimilarityField = {
   id: string;
   type: "number" | "category";
   weight: number;
+  /** Numeric proxy for categorical options, usually their configured effort multiplier. */
+  categoryScores?: Record<string, number>;
+  /** Kept for compatibility with existing context configurations. */
   minimumScale?: number;
 };
 
@@ -62,16 +65,22 @@ export type ContextScoringConfig = {
   calculatorVersion: number;
   currency: string;
   fields: ContextSimilarityField[];
-  minimumCoverage: number;
+  /** Legacy setting; missing fields now contribute the normalized cohort mean. */
+  minimumCoverage?: number;
   maximumDistance: number;
   maximumPeers: number;
   minimumPeers: number;
   calibrationFactor: number;
+  /** Distance offset used to keep exact matches finite in inverse-distance weighting. */
+  distanceSmoothing?: number;
 };
 
 export type HistoricalCalculation = {
   inputSnapshot: PricingInput;
-  suggestedTotal: Money;
+  /** Price accepted by the user, or the calculator suggestion when left blank. */
+  observedPrice?: Money;
+  /** Legacy in-memory shape used by older saved fixtures. */
+  suggestedTotal?: Money;
   currency: string;
   calculatorVersion: number;
 };

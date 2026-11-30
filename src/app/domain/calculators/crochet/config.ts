@@ -30,7 +30,7 @@ export const crochetCalculator: CalculatorConfig = {
     maximumDistance: 0.75,
     maximumPeers: 10,
     minimumPeers: 3,
-    calibrationFactor: 0.25,
+    calibrationFactor: 1,
   },
   fields: [
     {

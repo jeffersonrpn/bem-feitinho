@@ -5,11 +5,16 @@ import {
   CardContent,
   Container,
   Divider,
+  Box,
   Stack,
   Typography,
 } from "@mui/material";
 
-import type { PricingResult } from "@/domain/calculators/types";
+import { calculators } from "@/domain/calculators";
+import type {
+  CalculatorField,
+  PricingResult,
+} from "@/domain/calculators/types";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -18,6 +23,7 @@ type CalculationDetail = {
   id: string;
   project_name: string;
   calculator_id: string;
+  input_snapshot: Record<string, unknown>;
   adjusted_total: number;
   created_at: string;
   result_snapshot: PricingResult;
@@ -28,6 +34,76 @@ function formatMoney(cents: number) {
     style: "currency",
     currency: "BRL",
   }).format(cents / 100);
+}
+
+function formatInputMoney(value: number) {
+  return new Intl.NumberFormat("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+  }).format(value);
+}
+
+function formatInputValue(field: CalculatorField, value: unknown): string {
+  if (field.type === "select" && typeof value === "string") {
+    return field.options?.find((option) => option.id === value)?.label ?? value;
+  }
+
+  if (field.type === "fee-list" && Array.isArray(value)) {
+    const fees = value.flatMap((fee) => {
+      if (
+        typeof fee !== "object" ||
+        fee === null ||
+        !("type" in fee) ||
+        !("value" in fee) ||
+        (fee.type !== "fixed" && fee.type !== "percentage") ||
+        typeof fee.value !== "number"
+      ) {
+        return [];
+      }
+
+      return [fee.type === "fixed"
+        ? formatInputMoney(fee.value)
+        : `${new Intl.NumberFormat("pt-BR").format(fee.value)}%`];
+    });
+
+    return fees.length > 0 ? fees.join(", ") : "Nenhuma taxa";
+  }
+
+  if (typeof value === "number") {
+    if (field.type === "currency") {
+      return formatInputMoney(value);
+    }
+
+    const formattedNumber = new Intl.NumberFormat("pt-BR", {
+      maximumFractionDigits: 2,
+    }).format(value);
+
+    return field.type === "percentage"
+      ? `${formattedNumber}%`
+      : formattedNumber;
+  }
+
+  return typeof value === "string" ? value : "Não informado";
+}
+
+function formatUnknownValue(value: unknown): string {
+  if (typeof value === "number") {
+    return new Intl.NumberFormat("pt-BR", {
+      maximumFractionDigits: 2,
+    }).format(value);
+  }
+
+  if (typeof value === "string") {
+    return value;
+  }
+
+  if (Array.isArray(value)) {
+    return value.map(formatUnknownValue).join(", ");
+  }
+
+  return value === undefined || value === null
+    ? "Não informado"
+    : String(value);
 }
 
 export default async function ProjectDetailPage({
@@ -48,7 +124,7 @@ export default async function ProjectDetailPage({
   const { data, error } = await supabase
     .from("calculations")
     .select(
-      "id, project_name, calculator_id, adjusted_total, created_at, result_snapshot",
+      "id, project_name, calculator_id, input_snapshot, adjusted_total, created_at, result_snapshot",
     )
     .eq("id", calculationId)
     .single();
@@ -59,11 +135,26 @@ export default async function ProjectDetailPage({
 
   const calculation = data as CalculationDetail;
   const { breakdown } = calculation.result_snapshot;
-  const calculatorName = calculation.calculator_id === "tattoo"
-    ? "Tatuagem"
-    : calculation.calculator_id === "crochet"
-      ? "Crochê"
-      : calculation.calculator_id;
+  const calculator = calculators.find(
+    (item) => item.id === calculation.calculator_id,
+  );
+  const calculatorName = calculator?.name ?? calculation.calculator_id;
+  const inputRows = calculator
+    ? calculator.fields.flatMap((field) => {
+        const value = calculation.input_snapshot[field.id];
+        if (value === undefined || value === null || value === "") {
+          return [];
+        }
+
+        return [{
+          label: field.label,
+          value: formatInputValue(field, value),
+        }];
+      })
+    : Object.entries(calculation.input_snapshot).map(([label, value]) => ({
+        label,
+        value: formatUnknownValue(value),
+      }));
 
   return (
     <Container maxWidth="sm" sx={{ py: 4 }}>
@@ -86,7 +177,7 @@ export default async function ProjectDetailPage({
         {calculation.result_snapshot.contextScore?.status === "available" && (
           <Stack spacing={0.25}>
             <Typography variant="body2" color="text.secondary">
-              Score {new Intl.NumberFormat("pt-BR", {
+              Índice do projeto {new Intl.NumberFormat("pt-BR", {
                 signDisplay: "always",
                 minimumFractionDigits: 1,
                 maximumFractionDigits: 1,
@@ -94,7 +185,7 @@ export default async function ProjectDetailPage({
                 ? "acima"
                 : calculation.result_snapshot.contextScore.score < 0
                   ? "abaixo"
-                  : "na média"} dos projetos semelhantes
+                  : "na média"} do conjunto histórico
             </Typography>
             <Typography variant="caption" color="text.secondary">
               Preço-base: {formatMoney(calculation.result_snapshot.contextScore.basePrice)} · referência: {formatMoney(calculation.result_snapshot.contextScore.meanPrice)} em {calculation.result_snapshot.contextScore.peerCount} projetos
@@ -107,6 +198,25 @@ export default async function ProjectDetailPage({
             Score indisponível; o preço-base não foi calibrado pelo histórico.
           </Typography>
         )}
+
+        <Card>
+          <CardContent>
+            <Stack spacing={1.5}>
+              <Typography variant="h5">Dados do trabalho</Typography>
+              {inputRows.length > 0 ? inputRows.map((row) => (
+                <AttributeRow
+                  key={row.label}
+                  label={row.label}
+                  value={row.value}
+                />
+              )) : (
+                <Typography color="text.secondary">
+                  Nenhum atributo registrado neste cálculo.
+                </Typography>
+              )}
+            </Stack>
+          </CardContent>
+        </Card>
 
         <Card>
           <CardContent>
@@ -128,6 +238,23 @@ export default async function ProjectDetailPage({
         </Card>
       </Stack>
     </Container>
+  );
+}
+
+function AttributeRow({
+  label,
+  value,
+}: {
+  label: string;
+  value: string;
+}) {
+  return (
+    <Box className="result-row">
+      <Typography component="span">{label}</Typography>
+      <Typography component="span" className="result-row-value">
+        {value}
+      </Typography>
+    </Box>
   );
 }
 

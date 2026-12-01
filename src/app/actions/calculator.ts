@@ -44,7 +44,7 @@ async function loadCalculationHistory(
 
   const { data, error } = await supabase
     .from("calculations")
-    .select("input_snapshot, suggested_total, currency, calculator_version")
+    .select("input_snapshot, adjusted_total, suggested_total, currency, calculator_version")
     .eq("calculator_id", calculator.id)
     .eq("calculator_version", calculator.contextScoring.calculatorVersion)
     .eq("currency", calculator.contextScoring.currency)
@@ -58,14 +58,22 @@ async function loadCalculationHistory(
   return (data ?? []).flatMap((row) => {
     if (
       !isRecord(row.input_snapshot) ||
-      typeof row.suggested_total !== "number" ||
-      !Number.isFinite(row.suggested_total)
+      (typeof row.adjusted_total !== "number" &&
+        typeof row.suggested_total !== "number") ||
+      !Number.isFinite(
+        typeof row.adjusted_total === "number"
+          ? row.adjusted_total
+          : row.suggested_total,
+      )
     ) {
       return [];
     }
 
     return [{
       inputSnapshot: row.input_snapshot as PricingInput,
+      observedPrice: typeof row.adjusted_total === "number"
+        ? row.adjusted_total
+        : row.suggested_total as number,
       suggestedTotal: row.suggested_total,
       currency: row.currency,
       calculatorVersion: row.calculator_version,

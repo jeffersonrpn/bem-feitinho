@@ -225,7 +225,7 @@ export function CalculatorForm({
           {isValid && preview?.contextScore?.status === "available" && (
             <>
               <Typography variant="caption" color="text.secondary">
-                Score {new Intl.NumberFormat("pt-BR", {
+                Índice do projeto {new Intl.NumberFormat("pt-BR", {
                   signDisplay: "always",
                   minimumFractionDigits: 1,
                   maximumFractionDigits: 1,
@@ -233,7 +233,7 @@ export function CalculatorForm({
                   ? "acima"
                   : preview.contextScore.score < 0
                     ? "abaixo"
-                    : "na média"} da média
+                    : "na média"} do conjunto histórico
               </Typography>
               <Typography variant="caption" color="text.secondary">
                 Referência: {formatMoney(preview.contextScore.meanPrice)} · {preview.contextScore.peerCount} projetos

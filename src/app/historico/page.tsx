@@ -12,13 +12,16 @@ import {
   CardContent,
   Chip,
   Container,
+  MenuItem,
   Paper,
+  TextField,
   Stack,
   Typography,
 } from "@mui/material";
 import { redirect } from "next/navigation";
 
 import { DeleteCalculationButton } from "./DeleteCalculationButton";
+import { calculators } from "@/domain/calculators";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -41,6 +44,21 @@ type HistoryPageProps = {
   }>;
 };
 
+function getHistoryHref(page: number, calculatorId?: string) {
+  const params = new URLSearchParams();
+
+  if (page > 1) {
+    params.set("pagina", String(page));
+  }
+
+  if (calculatorId) {
+    params.set("calculadora", calculatorId);
+  }
+
+  const query = params.toString();
+  return query ? `/historico?${query}` : "/historico";
+}
+
 function formatMoney(cents: number) {
   return new Intl.NumberFormat("pt-BR", {
     style: "currency",
@@ -49,9 +67,8 @@ function formatMoney(cents: number) {
 }
 
 function getCalculatorName(calculatorId: string) {
-  if (calculatorId === "tattoo") return "Tatuagem";
-  if (calculatorId === "crochet") return "Crochê";
-  return "Trabalho artesanal";
+  return calculators.find((calculator) => calculator.id === calculatorId)?.name ??
+    "Trabalho artesanal";
 }
 
 function HistoryActionDock() {
@@ -80,8 +97,16 @@ function HistoryActionDock() {
 }
 
 export default async function HistoryPage({ searchParams }: HistoryPageProps) {
-  const { pagina } = await searchParams;
+  const { pagina, calculadora } = await searchParams;
   const pageValue = Array.isArray(pagina) ? pagina[0] : pagina;
+  const calculatorValue = Array.isArray(calculadora)
+    ? calculadora[0]
+    : calculadora;
+  const selectedCalculatorId = calculators.some(
+    (calculator) => calculator.id === calculatorValue,
+  )
+    ? calculatorValue
+    : undefined;
   const parsedPage = pageValue ? Number(pageValue) : 1;
   const requestedPage =
     pageValue && /^\d+$/.test(pageValue) && Number.isSafeInteger(parsedPage)
@@ -113,15 +138,17 @@ export default async function HistoryPage({ searchParams }: HistoryPageProps) {
 
   const from = (requestedPage - 1) * PAGE_SIZE;
   const to = from + PAGE_SIZE - 1;
-  const { data, error, count } = await supabase
+  const historyQuery = supabase
     .from("calculations")
     .select(
       "id, project_name, calculator_id, complexity_score, suggested_total, adjusted_total, created_at",
       { count: "exact" },
     )
     .order("created_at", { ascending: false })
-    .order("id", { ascending: false })
-    .range(from, to);
+    .order("id", { ascending: false });
+  const { data, error, count } = selectedCalculatorId
+    ? await historyQuery.eq("calculator_id", selectedCalculatorId).range(from, to)
+    : await historyQuery.range(from, to);
 
   const calculations = (data ?? []) as CalculationRow[];
   const totalCount = count ?? 0;
@@ -129,7 +156,7 @@ export default async function HistoryPage({ searchParams }: HistoryPageProps) {
 
   if (requestedPage > totalPages) {
     redirect(
-      totalPages === 1 ? "/historico" : `/historico?pagina=${totalPages}`,
+      getHistoryHref(totalPages, selectedCalculatorId),
     );
   }
 
@@ -150,6 +177,32 @@ export default async function HistoryPage({ searchParams }: HistoryPageProps) {
           </Typography>
         </Box>
 
+        <Box
+          component="form"
+          action="/historico"
+          method="get"
+          sx={{ display: "flex", alignItems: "center", gap: 1 }}
+        >
+          <TextField
+            select
+            fullWidth
+            name="calculadora"
+            label="Tipo de trabalho"
+            defaultValue={selectedCalculatorId ?? ""}
+            size="small"
+          >
+            <MenuItem value="">Todos os trabalhos</MenuItem>
+            {calculators.map((calculator) => (
+              <MenuItem key={calculator.id} value={calculator.id}>
+                {calculator.name}
+              </MenuItem>
+            ))}
+          </TextField>
+          <Button type="submit" variant="outlined">
+            Filtrar
+          </Button>
+        </Box>
+
         {error && (
           <Typography color="error">
             Não foi possível carregar seu histórico.
@@ -160,10 +213,21 @@ export default async function HistoryPage({ searchParams }: HistoryPageProps) {
           <Card>
             <CardContent>
               <WorkOutlineRoundedIcon color="action" fontSize="large" />
-              <Typography variant="h6">Seu histórico começa aqui</Typography>
-              <Typography color="text.secondary">
-                Salve um cálculo para encontrar seus projetos nesta lista.
+              <Typography variant="h6">
+                {selectedCalculatorId
+                  ? "Nenhum projeto deste tipo"
+                  : "Seu histórico começa aqui"}
               </Typography>
+              <Typography color="text.secondary">
+                {selectedCalculatorId
+                  ? "Ainda não há cálculos salvos para este tipo de trabalho."
+                  : "Salve um cálculo para encontrar seus projetos nesta lista."}
+              </Typography>
+              {selectedCalculatorId && (
+                <Button href="/historico" sx={{ mt: 1 }}>
+                  Limpar filtro
+                </Button>
+              )}
             </CardContent>
           </Card>
         )}
@@ -252,7 +316,7 @@ export default async function HistoryPage({ searchParams }: HistoryPageProps) {
           >
             {requestedPage > 1 ? (
               <Button
-                href={`/historico?pagina=${requestedPage - 1}`}
+                href={getHistoryHref(requestedPage - 1, selectedCalculatorId)}
                 startIcon={<ArrowBackRoundedIcon />}
               >
                 Anterior
@@ -264,7 +328,7 @@ export default async function HistoryPage({ searchParams }: HistoryPageProps) {
             )}
             {requestedPage < totalPages ? (
               <Button
-                href={`/historico?pagina=${requestedPage + 1}`}
+                href={getHistoryHref(requestedPage + 1, selectedCalculatorId)}
                 endIcon={<ArrowForwardRoundedIcon />}
               >
                 Próxima

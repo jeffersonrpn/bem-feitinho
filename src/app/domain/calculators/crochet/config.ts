@@ -123,11 +123,12 @@ export const crochetCalculator: CalculatorConfig = {
 
     {
       id: "totalTime",
-      label: "Tempo total de trabalho (horas)",
+      label: "Tempo total de trabalho (minutos)",
       type: "number",
       required: true,
-      min: 0.5,
-      step: 0.5,
+      min: 1 / 60,
+      step: 1 / 60,
+      displayMultiplier: 60,
       multiplier: {
         type: "linear",
         base: 1,

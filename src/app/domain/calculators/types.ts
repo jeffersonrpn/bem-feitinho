@@ -46,6 +46,8 @@ export type CalculatorField = {
   step?: number;
   options?: CalculatorFieldOption[];
   multiplier?: CalculatorFieldMultiplier;
+  /** Multiplier for converting the stored numeric value to the unit shown in the form. */
+  displayMultiplier?: number;
   calculationHint?: string;
 };
 

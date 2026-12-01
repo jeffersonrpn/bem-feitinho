@@ -74,6 +74,10 @@ export function DynamicField<T extends FieldValues>({
 
             const isCurrency = field.type === "currency";
             const isPercentage = field.type === "percentage";
+            const displayMultiplier = field.displayMultiplier ?? 1;
+            const inputValue = typeof controllerField.value === "number"
+              ? controllerField.value * displayMultiplier
+              : controllerField.value ?? "";
 
             return (
               <TextField
@@ -81,12 +85,14 @@ export function DynamicField<T extends FieldValues>({
                 label={field.label}
                 type="number"
                 size="small"
-                value={controllerField.value ?? ""}
+                value={inputValue}
                 onChange={(event) => {
                   const value = event.target.value;
 
                   controllerField.onChange(
-                    value === "" ? undefined : Number(value),
+                    value === ""
+                      ? undefined
+                      : Number(value) / displayMultiplier,
                   );
                 }}
                 onBlur={controllerField.onBlur}
@@ -98,9 +104,15 @@ export function DynamicField<T extends FieldValues>({
                     shrink: true,
                   },
                   htmlInput: {
-                    min: field.min,
-                    max: field.max,
-                    step: field.step,
+                    min: field.min === undefined
+                      ? undefined
+                      : field.min * displayMultiplier,
+                    max: field.max === undefined
+                      ? undefined
+                      : field.max * displayMultiplier,
+                    step: field.step === undefined
+                      ? undefined
+                      : field.step * displayMultiplier,
                     inputMode: "decimal",
                   },
                   input: {

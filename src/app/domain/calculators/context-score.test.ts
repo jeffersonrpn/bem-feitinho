@@ -13,10 +13,14 @@ const config: ContextScoringConfig = {
   calculatorVersion: 1,
   currency: "BRL",
   fields: [
-    { id: "sizeCm", type: "number", weight: 1, minimumScale: 0.5 },
-    { id: "bodyPart", type: "category", weight: 1 },
+    { id: "sizeCm", type: "number", weight: 1 },
+    {
+      id: "bodyPart",
+      type: "category",
+      weight: 1,
+      categoryScores: { thigh: 1, arm: 1.25 },
+    },
   ],
-  minimumCoverage: 0.8,
   maximumDistance: 0.45,
   maximumPeers: 10,
   minimumPeers: 3,
@@ -53,7 +57,7 @@ function createHistory(prices: number[]): HistoricalCalculation[] {
 }
 
 describe("context score", () => {
-  it("calculates a positive sample z-score and calibrates toward the peer mean", () => {
+  it("calibrates the suggested price toward the peer mean", () => {
     const result = applyContextScore(
       createResult(22000),
       { sizeCm: 20, bodyPart: "thigh" },
@@ -63,9 +67,10 @@ describe("context score", () => {
 
     expect(result.contextScore).toEqual({
       status: "available",
-      score: 1,
+      // Identical attributes put every project at the cohort mean.
+      score: 0,
       meanPrice: 20000,
-      standardDeviation: 2000,
+      standardDeviation: Math.sqrt(8_000_000 / 3),
       peerCount: 3,
       basePrice: 22000,
       suggestedPrice: 21500,
@@ -74,11 +79,11 @@ describe("context score", () => {
   });
 
   it.each([
-    { basePrice: 20000, expectedScore: 0, expectedPrice: 20000 },
-    { basePrice: 18000, expectedScore: -1, expectedPrice: 18500 },
+    { basePrice: 20000, expectedPrice: 20000 },
+    { basePrice: 18000, expectedPrice: 18500 },
   ])(
-    "reports score $expectedScore when the base price is $basePrice cents",
-    ({ basePrice, expectedScore, expectedPrice }) => {
+    "suggests $expectedPrice when the base price is $basePrice cents",
+    ({ basePrice, expectedPrice }) => {
       const result = applyContextScore(
         createResult(basePrice),
         { sizeCm: 20, bodyPart: "thigh" },
@@ -88,7 +93,7 @@ describe("context score", () => {
 
       expect(result.contextScore).toMatchObject({
         status: "available",
-        score: expectedScore,
+        score: 0,
         suggestedPrice: expectedPrice,
       });
     },
@@ -114,7 +119,7 @@ describe("context score", () => {
 
     expect(result.contextScore).toMatchObject({
       status: "available",
-      score: 2,
+      score: expect.closeTo(Math.sqrt(3) / 4, 10),
       meanPrice: 22000,
       peerCount: 3,
       suggestedPrice: 25000,
@@ -138,7 +143,7 @@ describe("context score", () => {
     expect(result.total).toBe(baseResult.total);
   });
 
-  it("does not calculate a score when peer prices have zero variance", () => {
+  it("still calibrates when peer prices have zero variance", () => {
     const result = applyContextScore(
       createResult(22000),
       { sizeCm: 20, bodyPart: "thigh" },
@@ -147,11 +152,14 @@ describe("context score", () => {
     );
 
     expect(result.contextScore).toMatchObject({
-      status: "unavailable",
-      reason: "zero-variance",
+      status: "available",
+      score: 0,
+      meanPrice: 20000,
+      standardDeviation: 0,
       peerCount: 3,
+      suggestedPrice: 21500,
     });
-    expect(result.total).toBe(22000);
+    expect(result.total).toBe(21500);
   });
 
   it("ignores samples with an incompatible version or currency", () => {
@@ -204,11 +212,13 @@ describe("context score", () => {
 
     const result = calculateTattooPrice(input, history);
 
+    // calibrationFactor 1 moves the suggestion all the way to the peer mean.
     expect(result.contextScore).toMatchObject({
       status: "available",
-      score: 1,
+      score: 0,
       basePrice,
-      suggestedPrice: basePrice - 500,
+      meanPrice: basePrice - 2000,
+      suggestedPrice: basePrice - 2000,
     });
   });
 
@@ -235,9 +245,10 @@ describe("context score", () => {
 
     expect(result.contextScore).toMatchObject({
       status: "available",
-      score: 1,
+      score: 0,
       basePrice,
-      suggestedPrice: basePrice - 500,
+      meanPrice: basePrice - 2000,
+      suggestedPrice: basePrice - 2000,
     });
   });
 });

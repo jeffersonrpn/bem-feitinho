@@ -76,7 +76,7 @@ function formatInputValue(field: CalculatorField, value: unknown): string {
 
     const formattedNumber = new Intl.NumberFormat("pt-BR", {
       maximumFractionDigits: 2,
-    }).format(value);
+    }).format(value * (field.displayMultiplier ?? 1));
 
     return field.type === "percentage"
       ? `${formattedNumber}%`

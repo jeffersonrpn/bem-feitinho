@@ -25,6 +25,7 @@ type CalculationDetail = {
   calculator_id: string;
   input_snapshot: Record<string, unknown>;
   adjusted_total: number;
+  price_source: "manual" | "calculator";
   created_at: string;
   result_snapshot: PricingResult;
 };
@@ -76,7 +77,7 @@ function formatInputValue(field: CalculatorField, value: unknown): string {
 
     const formattedNumber = new Intl.NumberFormat("pt-BR", {
       maximumFractionDigits: 2,
-    }).format(value);
+    }).format(value * (field.displayMultiplier ?? 1));
 
     return field.type === "percentage"
       ? `${formattedNumber}%`
@@ -124,7 +125,7 @@ export default async function ProjectDetailPage({
   const { data, error } = await supabase
     .from("calculations")
     .select(
-      "id, project_name, calculator_id, input_snapshot, adjusted_total, created_at, result_snapshot",
+      "id, project_name, calculator_id, input_snapshot, adjusted_total, price_source, created_at, result_snapshot",
     )
     .eq("id", calculationId)
     .single();
@@ -223,6 +224,23 @@ export default async function ProjectDetailPage({
             <Stack spacing={1.5}>
               <Typography variant="h5">Resumo do preço</Typography>
               <DetailRow label="Mão de obra" value={breakdown.labor} />
+              {breakdown.referenceRateSource && (
+                <Typography variant="caption" color="text.secondary">
+                  {breakdown.referenceLaborUnitKind === "base"
+                    ? "Valor base de referência: "
+                    : "Taxa de referência: "}
+                  {formatMoney(breakdown.referenceLaborUnit ?? breakdown.referenceHourlyRate)}
+                  {breakdown.referenceLaborUnitKind === "hour" ? "/h" : ""}
+                  {breakdown.referenceRateSource === "history"
+                    ? ` · baseada em ${breakdown.referenceRateSamples} preço(s) do histórico`
+                    : " · referência inicial, sem amostra válida"}
+                </Typography>
+              )}
+              {typeof calculation.result_snapshot.timeMultiplier === "number" && (
+                <Typography variant="caption" color="text.secondary">
+                  Fator de tempo aplicado ao preço inteiro: {calculation.result_snapshot.timeMultiplier.toFixed(1)}×
+                </Typography>
+              )}
               <DetailRow label="Materiais" value={breakdown.materials} />
               <DetailRow label="Custos indiretos" value={breakdown.indirectCosts} />
               <DetailRow label="Taxas" value={breakdown.fees.total} />
@@ -233,6 +251,11 @@ export default async function ProjectDetailPage({
                 value={calculation.adjusted_total}
                 emphasized
               />
+              <Typography variant="caption" color="text.secondary">
+                {calculation.price_source === "manual"
+                  ? "Preço digitado por você"
+                  : "Preço sugerido pela calculadora"}
+              </Typography>
             </Stack>
           </CardContent>
         </Card>

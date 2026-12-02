@@ -4,9 +4,11 @@ import type {
   Money,
   PricingAdjustment,
   PricingFee,
+  PricingInput,
   PricingResult,
 } from "../types";
 import { applyContextScore } from "../context-score";
+import { estimateLaborUnitValue } from "../labor-rate";
 
 import {
   addMoney,
@@ -15,8 +17,6 @@ import {
   numberOrZero,
   toCents,
 } from "../engine";
-
-const REFERENCE_HOURLY_RATE = 50;
 
 import type {
   CrochetInput,
@@ -80,6 +80,26 @@ function getOptionalLinearMultiplier(
     : getLinearMultiplier(fieldId, value);
 }
 
+function getEffortUnits(input: PricingInput) {
+  const crochetInput = input as CrochetInput;
+  const complexity = getLinearMultiplier(
+    "complexity",
+    numberOrZero(crochetInput.complexity),
+  );
+  const size = getOptionalLinearMultiplier("sizeCm", crochetInput.sizeCm);
+  const design = getOptionMultiplier("design", crochetInput.design);
+  const style = getOptionMultiplier("style", crochetInput.style);
+
+  return complexity * size * design * style;
+}
+
+function getTimeMultiplier(input: PricingInput) {
+  return getLinearMultiplier(
+    "totalTime",
+    numberOrZero((input as CrochetInput).totalTime),
+  );
+}
+
 function createAdjustment(
   id: string,
   label: string,
@@ -103,52 +123,26 @@ function createAdjustment(
 
 function calculateLabor(
   input: CrochetInput,
+  referenceLaborUnit: Money,
 ): {
   baseLabor: Money;
   labor: Money;
   adjustments: PricingAdjustment[];
   complexityScore: number;
   effortMultiplier: number;
-  referenceHourlyRate: Money;
 } {
   const complexityScore = input.complexity;
   const effortMultiplier = getLinearMultiplier(
     "complexity",
     complexityScore,
   );
-  const referenceHourlyRate = toCents(
-    REFERENCE_HOURLY_RATE,
-  );
-
-  const totalTime = numberOrZero(input.totalTime);
   const baseLabor = multiplyMoney(
-    referenceHourlyRate * totalTime,
+    referenceLaborUnit,
     effortMultiplier,
   );
 
   const adjustments: PricingAdjustment[] =
     [];
-
-  const totalTimeMultiplier = getOptionalLinearMultiplier(
-    "totalTime",
-    input.totalTime,
-  );
-
-  const totalTimeAdjustment = createAdjustment(
-    "total-time",
-    "Tempo total",
-    totalTimeMultiplier,
-    baseLabor,
-  );
-
-  if (totalTimeAdjustment) {
-    adjustments.push(totalTimeAdjustment);
-  }
-
-  const totalTimeLabor = multiplyMoney(
-    baseLabor,
-    totalTimeMultiplier,
-  );
 
   const sizeMultiplier = getOptionalLinearMultiplier(
     "sizeCm",
@@ -159,7 +153,7 @@ function calculateLabor(
     "size",
     "Tamanho",
     sizeMultiplier,
-    totalTimeLabor,
+    baseLabor,
   );
 
   if (sizeAdjustment) {
@@ -167,7 +161,7 @@ function calculateLabor(
   }
 
   const sizeLabor = multiplyMoney(
-    totalTimeLabor,
+    baseLabor,
     sizeMultiplier,
   );
 
@@ -228,7 +222,6 @@ function calculateLabor(
     adjustments,
     complexityScore,
     effortMultiplier,
-    referenceHourlyRate,
   };
 }
 
@@ -289,14 +282,20 @@ export function calculateCrochetPrice(
   input: CrochetInput,
   history?: HistoricalCalculation[],
 ): PricingResult {
+  const laborUnit = estimateLaborUnitValue(
+    input,
+    history,
+    crochetCalculator.contextScoring,
+    getEffortUnits,
+    getTimeMultiplier,
+  );
   const {
     baseLabor,
     labor,
     adjustments,
     complexityScore,
     effortMultiplier,
-    referenceHourlyRate,
-  } = calculateLabor(input);
+  } = calculateLabor(input, laborUnit.value);
 
   const materials = toCents(
     numberOrZero(input.materials),
@@ -361,28 +360,48 @@ export function calculateCrochetPrice(
    * price = 100 / (1 - 0.30)
    *       = R$ 142.86
    */
-  const total = calculateMargin(subtotal, margin);
+  const preTimeTotal = calculateMargin(subtotal, margin);
+  const timeMultiplier = getTimeMultiplier(input);
+  const total = multiplyMoney(preTimeTotal, timeMultiplier);
+  const adjustedSubtotal = multiplyMoney(subtotal, timeMultiplier);
+  const adjustedBaseLabor = multiplyMoney(baseLabor, timeMultiplier);
+  const adjustedLabor = multiplyMoney(labor, timeMultiplier);
+  const adjustedFees = {
+    total: multiplyMoney(fees.total, timeMultiplier),
+    items: fees.items.map((fee) => ({
+      ...fee,
+      amount: multiplyMoney(fee.amount, timeMultiplier),
+    })),
+  };
 
-  const profit = Math.max(0, total - subtotal);
+  const profit = Math.max(0, total - adjustedSubtotal);
 
   const result: PricingResult = {
     total,
-    subtotal,
+    subtotal: adjustedSubtotal,
     suggestedTotal: total,
+    timeMultiplier,
     breakdown: {
-      baseLabor,
-      labor,
+      baseLabor: adjustedBaseLabor,
+      labor: adjustedLabor,
       complexityScore,
       effortMultiplier,
-      referenceHourlyRate,
-      materials,
-      indirectCosts,
+      referenceHourlyRate: laborUnit.value,
+      referenceLaborUnit: laborUnit.value,
+      referenceLaborUnitKind: "base",
+      referenceRateSource: laborUnit.source,
+      referenceRateSamples: laborUnit.sampleCount,
+      materials: multiplyMoney(materials, timeMultiplier),
+      indirectCosts: multiplyMoney(indirectCosts, timeMultiplier),
       fees: {
-        total: fees.total,
-        items: fees.items,
+        total: adjustedFees.total,
+        items: adjustedFees.items,
       },
       profit,
-      adjustments,
+      adjustments: adjustments.map((adjustment) => ({
+        ...adjustment,
+        amount: multiplyMoney(adjustment.amount, timeMultiplier),
+      })),
     },
   };
 

@@ -35,6 +35,7 @@ type CalculationRow = {
   complexity_score: number;
   suggested_total: number;
   adjusted_total: number;
+  price_source: "manual" | "calculator";
   created_at: string;
 };
 
@@ -141,7 +142,7 @@ export default async function HistoryPage({ searchParams }: HistoryPageProps) {
   const historyQuery = supabase
     .from("calculations")
     .select(
-      "id, project_name, calculator_id, complexity_score, suggested_total, adjusted_total, created_at",
+      "id, project_name, calculator_id, complexity_score, suggested_total, adjusted_total, price_source, created_at",
       { count: "exact" },
     )
     .order("created_at", { ascending: false })
@@ -286,6 +287,11 @@ export default async function HistoryPage({ searchParams }: HistoryPageProps) {
                         sx={{ fontWeight: 900 }}
                       >
                         {formatMoney(calculation.adjusted_total)}
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        {calculation.price_source === "manual"
+                          ? "Preço digitado"
+                          : "Preço da calculadora"}
                       </Typography>
                       {calculation.adjusted_total !==
                         calculation.suggested_total && (

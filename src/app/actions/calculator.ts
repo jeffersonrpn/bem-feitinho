@@ -13,6 +13,7 @@ import {
 } from "@/domain/calculators";
 import type {
   HistoricalCalculation,
+  PriceSource,
   PricingInput,
 } from "@/domain/calculators/types";
 
@@ -44,7 +45,7 @@ async function loadCalculationHistory(
 
   const { data, error } = await supabase
     .from("calculations")
-    .select("input_snapshot, adjusted_total, suggested_total, currency, calculator_version")
+    .select("input_snapshot, adjusted_total, suggested_total, price_source, result_snapshot, currency, calculator_version")
     .eq("calculator_id", calculator.id)
     .eq("calculator_version", calculator.contextScoring.calculatorVersion)
     .eq("currency", calculator.contextScoring.currency)
@@ -69,11 +70,27 @@ async function loadCalculationHistory(
       return [];
     }
 
+    const breakdown = isRecord(row.result_snapshot) &&
+        isRecord(row.result_snapshot.breakdown)
+      ? row.result_snapshot.breakdown
+      : undefined;
+    const referenceLaborUnit = breakdown &&
+      typeof breakdown.referenceLaborUnit === "number" &&
+      Number.isFinite(breakdown.referenceLaborUnit)
+      ? breakdown.referenceLaborUnit
+      : calculator.id === "tattoo" && breakdown &&
+          typeof breakdown.referenceHourlyRate === "number" &&
+          Number.isFinite(breakdown.referenceHourlyRate)
+        ? breakdown.referenceHourlyRate
+        : undefined;
+
     return [{
       inputSnapshot: row.input_snapshot as PricingInput,
       observedPrice: typeof row.adjusted_total === "number"
         ? row.adjusted_total
         : row.suggested_total as number,
+      referenceLaborUnit,
+      priceSource: row.price_source === "manual" ? "manual" : "calculator",
       suggestedTotal: row.suggested_total,
       currency: row.currency,
       calculatorVersion: row.calculator_version,
@@ -154,7 +171,12 @@ export async function saveCalculation(
   values: Record<string, unknown>,
   adjustedTotal: number,
   projectName: string,
+  priceSource: PriceSource = "calculator",
 ) {
+  if (priceSource !== "manual" && priceSource !== "calculator") {
+    throw new Error("Origem do preço inválida.");
+  }
+
   if (!Number.isFinite(adjustedTotal) || adjustedTotal < 0) {
     throw new Error("Preço ajustado inválido.");
   }
@@ -197,6 +219,7 @@ export async function saveCalculation(
       effort_multiplier: result.breakdown.effortMultiplier,
       suggested_total: result.suggestedTotal,
       adjusted_total: adjustedTotalInCents,
+      price_source: priceSource,
       currency: "BRL",
     })
     .select("id")

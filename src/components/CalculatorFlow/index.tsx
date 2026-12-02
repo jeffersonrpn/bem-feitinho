@@ -273,6 +273,7 @@ export function CalculatorFlow({
           pending.values,
           pending.adjustedTotal,
           pending.projectName ?? "Projeto sem nome",
+          pending.priceSource ?? "calculator",
         );
 
         setSaveStatus("saved");
@@ -364,12 +365,16 @@ export function CalculatorFlow({
         data: { user },
       } = await supabase.auth.getUser();
       const finalTotal = currentAdjustedTotal ?? currentResult.total / 100;
+      const priceSource = typeof currentAdjustedTotal === "number"
+        ? "manual"
+        : "calculator";
 
       if (!user) {
         const pending: PendingCalculation = {
           calculatorId: selectedCalculator.id,
           values: currentFormValues,
           adjustedTotal: finalTotal,
+          priceSource,
           projectName,
         };
 
@@ -399,6 +404,7 @@ export function CalculatorFlow({
         currentFormValues,
         finalTotal,
         projectName,
+        priceSource,
       );
       setSaveStatus("saved");
       return true;

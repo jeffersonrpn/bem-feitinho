@@ -54,7 +54,7 @@ export const tattooCalculator: CalculatorConfig = {
     maximumDistance: 0.75,
     maximumPeers: 10,
     minimumPeers: 3,
-    calibrationFactor: 1,
+    calibrationFactor: 0,
   },
   fields: [
     {

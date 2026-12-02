@@ -4,9 +4,11 @@ import type {
   Money,
   PricingAdjustment,
   PricingFee,
+  PricingInput,
   PricingResult,
 } from "../types";
 import { applyContextScore } from "../context-score";
+import { estimateLaborUnitValue } from "../labor-rate";
 
 import {
   addMoney,
@@ -15,8 +17,6 @@ import {
   numberOrZero,
   toCents,
 } from "../engine";
-
-const REFERENCE_HOURLY_RATE = 50;
 
 import type {
   TattooInput,
@@ -80,6 +80,22 @@ function getOptionalLinearMultiplier(
     : getLinearMultiplier(fieldId, value);
 }
 
+function getEffortHours(input: PricingInput) {
+  const tattooInput = input as TattooInput;
+  const totalHours = numberOrZero(tattooInput.sessions) *
+    numberOrZero(tattooInput.hoursPerSession);
+  const complexity = getLinearMultiplier(
+    "complexity",
+    numberOrZero(tattooInput.complexity),
+  );
+  const size = getOptionalLinearMultiplier("sizeCm", tattooInput.sizeCm);
+  const bodyPart = getOptionMultiplier("bodyPart", tattooInput.bodyPart);
+  const design = getOptionMultiplier("design", tattooInput.design);
+  const style = getOptionMultiplier("style", tattooInput.style);
+
+  return totalHours * complexity * size * bodyPart * design * style;
+}
+
 function createAdjustment(
   id: string,
   label: string,
@@ -103,23 +119,19 @@ function createAdjustment(
 
 function calculateLabor(
   input: TattooInput,
+  referenceHourlyRate: Money,
 ): {
   baseLabor: Money;
   labor: Money;
   adjustments: PricingAdjustment[];
   complexityScore: number;
   effortMultiplier: number;
-  referenceHourlyRate: Money;
 } {
   const complexityScore = input.complexity;
   const effortMultiplier = getLinearMultiplier(
     "complexity",
     complexityScore,
   );
-  const referenceHourlyRate = toCents(
-    REFERENCE_HOURLY_RATE,
-  );
-
   const sessions = numberOrZero(
     input.sessions,
   );
@@ -242,7 +254,6 @@ function calculateLabor(
     adjustments,
     complexityScore,
     effortMultiplier,
-    referenceHourlyRate,
   };
 }
 
@@ -303,14 +314,19 @@ export function calculateTattooPrice(
   input: TattooInput,
   history?: HistoricalCalculation[],
 ): PricingResult {
+  const hourlyRate = estimateLaborUnitValue(
+    input,
+    history,
+    tattooCalculator.contextScoring,
+    getEffortHours,
+  );
   const {
     baseLabor,
     labor,
     adjustments,
     complexityScore,
     effortMultiplier,
-    referenceHourlyRate,
-  } = calculateLabor(input);
+  } = calculateLabor(input, hourlyRate.value);
 
   const materials = toCents(
     numberOrZero(input.materials),
@@ -388,7 +404,11 @@ export function calculateTattooPrice(
       labor,
       complexityScore,
       effortMultiplier,
-      referenceHourlyRate,
+      referenceHourlyRate: hourlyRate.value,
+      referenceLaborUnit: hourlyRate.value,
+      referenceLaborUnitKind: "hour",
+      referenceRateSource: hourlyRate.source,
+      referenceRateSamples: hourlyRate.sampleCount,
       materials,
       indirectCosts,
       fees: {

@@ -255,6 +255,25 @@ export function CalculatorResult({
               value={breakdown.baseLabor}
             />
 
+            {breakdown.referenceRateSource && (
+              <Typography variant="caption" color="text.secondary">
+                {breakdown.referenceLaborUnitKind === "base"
+                  ? "Valor base de referência: "
+                  : "Taxa de referência: "}
+                {formatMoney(breakdown.referenceLaborUnit ?? breakdown.referenceHourlyRate)}
+                {breakdown.referenceLaborUnitKind === "hour" ? "/h" : ""}
+                {breakdown.referenceRateSource === "history"
+                  ? ` · baseada em ${breakdown.referenceRateSamples} preço(s) do seu histórico`
+                  : " · referência inicial, sem amostra histórica válida"}
+              </Typography>
+            )}
+
+            {typeof result.timeMultiplier === "number" && (
+              <Typography variant="body2" color="text.secondary">
+                Fator de tempo aplicado ao preço inteiro: {result.timeMultiplier.toFixed(1)}×
+              </Typography>
+            )}
+
             <Typography variant="body2" color="text.secondary">
               Complexidade: {breakdown.complexityScore}/10 · esforço: {breakdown.effortMultiplier.toFixed(1)}x
             </Typography>

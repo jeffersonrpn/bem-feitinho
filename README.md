@@ -47,8 +47,8 @@ The scheduled report stores the previous calendar day's metrics in
 `daily_reports`, using the `America/Sao_Paulo` time zone. It is refreshed three
 times per day and is idempotent, so repeated executions update the same row.
 
-Apply both database migrations in `supabase/migrations/` before enabling the
-workflow. Configure these additional Vercel Production environment variables:
+Apply all database migrations in `supabase/migrations/` in chronological order
+before enabling the workflow. Configure these additional Vercel Production environment variables:
 
 ```bash
 SUPABASE_SERVICE_ROLE_KEY=your-server-only-service-role-key
@@ -72,9 +72,11 @@ São Paulo date. Re-running it must update that row rather than create another.
 
 ### Database migration
 
-Apply `supabase/migrations/202609030001_create_calculations.sql` in the Supabase
-SQL editor before enabling saves. It creates the profile and calculation tables,
-adds per-user Row Level Security policies, and creates profiles for new users.
+Apply all SQL files in `supabase/migrations/` in chronological order in the
+Supabase SQL editor before enabling saves. They create the profile and
+calculation tables, add per-user Row Level Security policies, create profiles
+for new users, and track whether a saved price was entered by the user or came
+from the calculator.
 
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 

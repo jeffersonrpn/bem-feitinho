@@ -81,11 +81,16 @@ export type HistoricalCalculation = {
   inputSnapshot: PricingInput;
   /** Price accepted by the user, or the calculator suggestion when left blank. */
   observedPrice?: Money;
+  /** Labor unit value used when the saved price came from the calculator. */
+  referenceLaborUnit?: Money;
+  priceSource?: PriceSource;
   /** Legacy in-memory shape used by older saved fixtures. */
   suggestedTotal?: Money;
   currency: string;
   calculatorVersion: number;
 };
+
+export type PriceSource = "manual" | "calculator";
 
 export type ContextScore =
   | {
@@ -128,7 +133,12 @@ export type PricingBreakdown = {
   labor: Money;
   complexityScore: number;
   effortMultiplier: number;
+  /** Legacy field kept for previously saved snapshots. */
   referenceHourlyRate: Money;
+  referenceLaborUnit?: Money;
+  referenceLaborUnitKind?: "hour" | "base";
+  referenceRateSource?: "history" | "starter";
+  referenceRateSamples?: number;
   materials: Money;
   indirectCosts: Money;
   fees: {
@@ -143,6 +153,8 @@ export type PricingResult = {
   total: Money;
   subtotal: Money;
   suggestedTotal: Money;
+  /** A multiplier applied to the whole price after costs, fees, and margin. */
+  timeMultiplier?: number;
   breakdown: PricingBreakdown;
   contextScore?: ContextScore;
 };

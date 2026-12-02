@@ -138,6 +138,32 @@ export function getScoredHistory(
     .sort((left, right) => left.distance - right.distance);
 }
 
+export function prioritizeHistoricalPrices<T extends {
+  distance: number;
+  priceSource?: HistoricalCalculation["priceSource"];
+}>(samples: T[], minimumManualSamples: number): T[] {
+  const manualSamples = samples.filter(
+    (sample) => sample.priceSource !== "calculator",
+  );
+
+  if (manualSamples.length >= minimumManualSamples) {
+    return manualSamples;
+  }
+
+  const calculatorSamples = samples.filter(
+    (sample) => sample.priceSource === "calculator",
+  );
+  const calculatorSamplesNeeded = Math.max(
+    0,
+    minimumManualSamples - manualSamples.length,
+  );
+
+  return [
+    ...manualSamples,
+    ...calculatorSamples.slice(0, calculatorSamplesNeeded),
+  ].sort((left, right) => left.distance - right.distance);
+}
+
 export function applyContextScore(
   result: PricingResult,
   input: object,
@@ -168,13 +194,10 @@ export function applyContextScore(
   const matchingPeers = scoredHistory
     .filter((peer) => peer.distance <= config.maximumDistance)
     .sort((left, right) => left.distance - right.distance);
-  const manuallyPricedPeers = matchingPeers.filter(
-    (peer) => peer.priceSource !== "calculator",
-  );
-  const preferredPeers = manuallyPricedPeers.length > 0
-    ? manuallyPricedPeers
-    : matchingPeers;
-  const peers = preferredPeers.slice(0, config.maximumPeers);
+  const peers = prioritizeHistoricalPrices(
+    matchingPeers,
+    config.minimumPeers,
+  ).slice(0, config.maximumPeers);
 
   if (peers.length === 0) {
     return {

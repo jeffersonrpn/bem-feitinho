@@ -4,7 +4,10 @@ import type {
   Money,
   PricingInput,
 } from "./types";
-import { getScoredHistory } from "./context-score";
+import {
+  getScoredHistory,
+  prioritizeHistoricalPrices,
+} from "./context-score";
 import { numberOrZero, toCents } from "./engine";
 
 export const STARTER_LABOR_UNIT = 50;
@@ -95,12 +98,10 @@ export function estimateLaborUnitValue(
   getPriceMultiplier: (input: PricingInput) => number = () => 1,
 ): LaborUnitEstimate {
   const scoredHistory = getScoredHistory(input, history ?? [], config);
-  const manualHistory = scoredHistory.filter(
-    (sample) => sample.priceSource !== "calculator",
+  const selectedHistory = prioritizeHistoricalPrices(
+    scoredHistory,
+    config.minimumPeers,
   );
-  const selectedHistory = manualHistory.length > 0
-    ? manualHistory
-    : scoredHistory;
   const selectedSamples = selectedHistory
     .slice(0, config.maximumPeers)
     .flatMap((sample) => {

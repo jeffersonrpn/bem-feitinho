@@ -7,23 +7,23 @@ import {
 import {
   calculateCrochetPrice,
 } from "./calculator";
+import type { PricingInput } from "../types";
 
 describe("Crochet Calculator", () => {
-  it("increases the labor multiplier by 0.1 for each hour", () => {
+  it("increases the whole price by 0.1 for each hour", () => {
     const result = calculateCrochetPrice({
       complexity: 3,
       totalTime: 2,
+      materials: 100,
     });
 
-    expect(result.breakdown.baseLabor).toBe(12000);
-    expect(result.breakdown.labor).toBe(14400);
-    expect(result.breakdown.adjustments).toContainEqual({
-      id: "total-time",
-      label: "Tempo total",
-      multiplier: 1.2,
-      amount: 2400,
-    });
-    expect(result.total).toBe(14400);
+    // (5000 x 1.2 complexity + 10000 materials) x 1.2 time
+    expect(result.timeMultiplier).toBe(1.2);
+    expect(result.breakdown.baseLabor).toBe(7200);
+    expect(result.breakdown.labor).toBe(7200);
+    expect(result.breakdown.materials).toBe(12000);
+    expect(result.breakdown.adjustments).toEqual([]);
+    expect(result.total).toBe(19200);
   });
 
   it("applies size, design, and style multipliers in sequence", () => {
@@ -35,31 +35,26 @@ describe("Crochet Calculator", () => {
       style: "fantasy",
     });
 
-    expect(result.breakdown.labor).toBe(31050);
+    // Each amount already includes the 1.2 time multiplier.
+    expect(result.breakdown.labor).toBe(15524);
     expect(result.breakdown.adjustments).toEqual([
-      {
-        id: "total-time",
-        label: "Tempo total",
-        multiplier: 1.2,
-        amount: 2000,
-      },
       {
         id: "size",
         label: "Tamanho",
         multiplier: 1.5,
-        amount: 6000,
+        amount: 3000,
       },
       {
         id: "design",
         label: "Tipo de desenho",
         multiplier: 1.5,
-        amount: 9000,
+        amount: 4500,
       },
       {
         id: "style",
         label: "Cores e acabamento",
         multiplier: 1.15,
-        amount: 4050,
+        amount: 2024,
       },
     ]);
   });
@@ -67,6 +62,7 @@ describe("Crochet Calculator", () => {
   it("adds direct costs and fixed and percentage fees", () => {
     const result = calculateCrochetPrice({
       complexity: 1,
+      totalTime: 1,
       materials: 100,
       indirectCosts: 20,
       fees: [
@@ -75,46 +71,73 @@ describe("Crochet Calculator", () => {
       ],
     });
 
+    // (17000 operational cost + 2700 fees) x 1.1 time
     expect(result.breakdown.fees).toEqual({
-      total: 2200,
+      total: 2970,
       items: [
         {
           label: "Taxa fixa 1",
           type: "fixed",
-          amount: 1000,
+          amount: 1100,
         },
         {
           label: "Taxa percentual 2",
           type: "percentage",
           rate: 10,
-          amount: 1200,
+          amount: 1870,
         },
       ],
     });
-    expect(result.subtotal).toBe(14200);
-    expect(result.total).toBe(14200);
+    expect(result.subtotal).toBe(21670);
+    expect(result.total).toBe(21670);
   });
 
   it("applies the configured profit margin to the subtotal", () => {
     const result = calculateCrochetPrice({
       complexity: 1,
+      totalTime: 1,
       materials: 100,
       profitMargin: 30,
     });
 
-    expect(result.subtotal).toBe(10000);
-    expect(result.total).toBe(14286);
-    expect(result.breakdown.profit).toBe(4286);
+    // 15000 / (1 - 0.3) = 21429, then x 1.1 time
+    expect(result.subtotal).toBe(16500);
+    expect(result.total).toBe(23572);
+    expect(result.breakdown.profit).toBe(7072);
   });
 
   it("uses neutral multipliers when optional criteria are absent", () => {
     const result = calculateCrochetPrice({
       complexity: 1,
+      totalTime: 1,
     });
 
     expect(result.breakdown.adjustments).toEqual([]);
     expect(result.breakdown.effortMultiplier).toBe(1);
-    expect(result.total).toBe(0);
+    expect(result.total).toBe(5500);
+  });
+
+  it("ignores older projects without total time when reading the history", () => {
+    const input = { complexity: 3, totalTime: 2 };
+    const createSample = (inputSnapshot: PricingInput) => ({
+      inputSnapshot,
+      observedPrice: 20000,
+      priceSource: "manual" as const,
+      currency: "BRL",
+      calculatorVersion: 1,
+    });
+    const history = [
+      createSample(input),
+      createSample(input),
+      createSample(input),
+      createSample({ complexity: 3 }),
+    ];
+
+    const result = calculateCrochetPrice(input, history);
+
+    expect(result.breakdown.referenceRateSource).toBe("history");
+    expect(result.breakdown.referenceRateSamples).toBe(3);
+    expect(result.total).toBe(20000);
   });
 
   it("rejects complexity outside the configured range", () => {

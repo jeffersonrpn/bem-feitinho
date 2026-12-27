@@ -100,6 +100,14 @@ function getTimeMultiplier(input: PricingInput) {
   );
 }
 
+// Total time used to be optional, so older projects may not have it. Without it
+// the labor rate cannot be derived from the project's price.
+function hasTotalTime(sample: HistoricalCalculation) {
+  const totalTime = numberOrZero(sample.inputSnapshot.totalTime);
+
+  return totalTime > 0 && totalTime >= (getField("totalTime").min ?? 0);
+}
+
 function createAdjustment(
   id: string,
   label: string,
@@ -284,7 +292,7 @@ export function calculateCrochetPrice(
 ): PricingResult {
   const laborUnit = estimateLaborUnitValue(
     input,
-    history,
+    history?.filter(hasTotalTime),
     crochetCalculator.contextScoring,
     getEffortUnits,
     getTimeMultiplier,

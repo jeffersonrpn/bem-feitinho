@@ -56,6 +56,23 @@ function createHistory(prices: number[]): HistoricalCalculation[] {
   }));
 }
 
+// History sets the labor rate (weighted median of the peers' rates), so the
+// base price already lands on the median peer price. With calibrationFactor 0
+// the context score reports the peer mean without moving the price again.
+function expectPriceFromHistory(result: PricingResult, peerPrice: number) {
+  expect(result.breakdown.referenceRateSource).toBe("history");
+  expect(result.breakdown.referenceRateSamples).toBe(3);
+  // The rate is rounded to whole cents before the multipliers are applied.
+  expect(Math.abs(result.total - peerPrice)).toBeLessThanOrEqual(10);
+  expect(result.contextScore).toMatchObject({
+    status: "available",
+    score: 0,
+    basePrice: result.total,
+    meanPrice: peerPrice,
+    suggestedPrice: result.total,
+  });
+}
+
 describe("context score", () => {
   it("calibrates the suggested price toward the peer mean", () => {
     const result = applyContextScore(
@@ -200,8 +217,8 @@ describe("context score", () => {
       hoursPerSession: 1,
       profitMargin: 20,
     };
-    const basePrice = calculateTattooPrice(input).suggestedTotal;
-    const history = [basePrice - 4000, basePrice - 2000, basePrice].map(
+    const starterPrice = calculateTattooPrice(input).suggestedTotal;
+    const history = [starterPrice - 4000, starterPrice - 2000, starterPrice].map(
       (suggestedTotal) => ({
         inputSnapshot: input,
         suggestedTotal,
@@ -212,14 +229,7 @@ describe("context score", () => {
 
     const result = calculateTattooPrice(input, history);
 
-    // calibrationFactor 1 moves the suggestion all the way to the peer mean.
-    expect(result.contextScore).toMatchObject({
-      status: "available",
-      score: 0,
-      basePrice,
-      meanPrice: basePrice - 2000,
-      suggestedPrice: basePrice - 2000,
-    });
+    expectPriceFromHistory(result, starterPrice - 2000);
   });
 
   it("applies context scoring to crochet prices", () => {
@@ -231,8 +241,8 @@ describe("context score", () => {
       totalTime: 5,
       profitMargin: 20,
     };
-    const basePrice = calculateCrochetPrice(input).suggestedTotal;
-    const history = [basePrice - 4000, basePrice - 2000, basePrice].map(
+    const starterPrice = calculateCrochetPrice(input).suggestedTotal;
+    const history = [starterPrice - 4000, starterPrice - 2000, starterPrice].map(
       (suggestedTotal) => ({
         inputSnapshot: input,
         suggestedTotal,
@@ -243,12 +253,6 @@ describe("context score", () => {
 
     const result = calculateCrochetPrice(input, history);
 
-    expect(result.contextScore).toMatchObject({
-      status: "available",
-      score: 0,
-      basePrice,
-      meanPrice: basePrice - 2000,
-      suggestedPrice: basePrice - 2000,
-    });
+    expectPriceFromHistory(result, starterPrice - 2000);
   });
 });

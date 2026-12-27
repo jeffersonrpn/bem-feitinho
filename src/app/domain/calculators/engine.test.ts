@@ -50,6 +50,10 @@ describe("Calculator engine", () => {
           complexityScore: 1,
           effortMultiplier: 1,
           referenceHourlyRate: 5000,
+          referenceLaborUnit: 5000,
+          referenceLaborUnitKind: "hour",
+          referenceRateSource: "starter",
+          referenceRateSamples: 0,
           materials: 6000,
           indirectCosts: 4000,
           fees: {

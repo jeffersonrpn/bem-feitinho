@@ -163,10 +163,20 @@ export type PricingConfig<TInput extends PricingInput = PricingInput> = {
   calculate: (input: TInput) => PricingResult;
 };
 
+/** Which fields receive the time measured by the assistant device. */
+export type WorkTimeConfig =
+  | { type: "total"; hoursField: string }
+  | {
+      type: "sessions";
+      sessionsField: string;
+      hoursPerSessionField: string;
+    };
+
 export type CalculatorConfig = {
   id: string;
   name: string;
   description: string;
   fields: CalculatorField[];
   contextScoring: ContextScoringConfig;
+  workTime?: WorkTimeConfig;
 };

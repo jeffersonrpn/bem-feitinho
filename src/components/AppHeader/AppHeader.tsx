@@ -89,6 +89,13 @@ export function AppHeader({
                 >
                   Histórico de projetos
                 </MenuItem>
+                <MenuItem
+                  component={Link}
+                  href="/assistente"
+                  onClick={() => setAnchorEl(null)}
+                >
+                  Assistente
+                </MenuItem>
                 <Box component="form" action={logoutAction}>
                   <MenuItem
                     component="button"

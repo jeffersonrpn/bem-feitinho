@@ -1,43 +1,14 @@
 #pragma once
-#include <WiFi.h>
-#include <Preferences.h>
+#include "rede.h"
 #include "teclado.h"
 
 enum TelaAj { AJ_MENU, AJ_WIFI, AJ_BUSCA, AJ_REDES, AJ_NOME, AJ_SENHA, AJ_CONECTA, AJ_AVISO };
 TelaAj aj, depoisAviso;
 int ajSel, nRedes;
-String redes[21], ssid, senha, ssidSalvo, senhaSalva;
+String redes[21], ssid, senha;
 bool aberta[21], redeAberta;
-unsigned long inicio, ultimaTentativa, ultimoPonto;
-volatile int motivo = 0;  // motivo da última queda
-Preferences prefs;
+unsigned long ultimoPonto;
 
-void wifiTentar(const String& s, const String& p) {
-  WiFi.disconnect();
-  delay(100);
-  motivo = 0;
-  if (p.length()) WiFi.begin(s.c_str(), p.c_str());
-  else WiFi.begin(s.c_str());
-  inicio = ultimaTentativa = millis();
-}
-void wifiIniciar() {
-  prefs.begin("wifi", false);
-  ssidSalvo = prefs.getString("ssid", "");
-  senhaSalva = prefs.getString("senha", "");
-  WiFi.persistent(false);
-  WiFi.mode(WIFI_STA);
-  WiFi.setAutoReconnect(false);  // reconexão controlada por nós
-  WiFi.onEvent([](arduino_event_id_t ev, arduino_event_info_t info) {
-    if (ev == ARDUINO_EVENT_WIFI_STA_DISCONNECTED)
-      motivo = info.wifi_sta_disconnected.reason;
-  });
-  if (ssidSalvo.length()) wifiTentar(ssidSalvo, senhaSalva);
-}
-// Chamado sempre no loop: reconecta a rede salva a cada 30 s
-void wifiManter(bool ocupado) {
-  if (!ocupado && ssidSalvo.length() && WiFi.status() != WL_CONNECTED &&
-      millis() - ultimaTentativa > 30000) wifiTentar(ssidSalvo, senhaSalva);
-}
 bool wifiOcupado() { return aj >= AJ_BUSCA && aj <= AJ_CONECTA; }
 
 void aviso(const char* l1, const String& l2, uint16_t cor, TelaAj volta) {

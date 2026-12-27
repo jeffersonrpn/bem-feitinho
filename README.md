@@ -78,6 +78,20 @@ calculation tables, add per-user Row Level Security policies, create profiles
 for new users, and track whether a saved price was entered by the user or came
 from the calculator.
 
+## Assistant device
+
+Signed-in users pair the ESP32 assistant at `/assistente`: the site shows an
+4-digit code, valid for 5 minutes, and the device exchanges it for its own
+token. The device then sends timed work sessions, which can fill in the time
+fields of the calculators.
+
+- `POST /api/dispositivo/parear`
+- `POST /api/dispositivo/sessoes`
+
+The request formats are in `src/lib/assistant/contract.ts`. These endpoints
+need `SUPABASE_SERVICE_ROLE_KEY` and the
+`202612270001_create_assistant_devices.sql` migration.
+
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.

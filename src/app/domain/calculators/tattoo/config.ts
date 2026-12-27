@@ -56,6 +56,11 @@ export const tattooCalculator: CalculatorConfig = {
     minimumPeers: 3,
     calibrationFactor: 0,
   },
+  workTime: {
+    type: "sessions",
+    sessionsField: "sessions",
+    hoursPerSessionField: "hoursPerSession",
+  },
   fields: [
     {
       id: "sizeCm",

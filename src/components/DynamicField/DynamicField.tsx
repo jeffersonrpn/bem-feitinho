@@ -76,7 +76,8 @@ export function DynamicField<T extends FieldValues>({
             const isPercentage = field.type === "percentage";
             const displayMultiplier = field.displayMultiplier ?? 1;
             const inputValue = typeof controllerField.value === "number"
-              ? controllerField.value * displayMultiplier
+              // Hides floating-point noise, such as 31 minutes shown as 31.000000000000004.
+              ? Number((controllerField.value * displayMultiplier).toPrecision(12))
               : controllerField.value ?? "";
 
             return (

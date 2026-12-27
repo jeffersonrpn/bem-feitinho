@@ -30,6 +30,7 @@ import type {
 import { calculatorEngines } from "@/domain/calculators/engines";
 
 import { DynamicField } from "../DynamicField/DynamicField";
+import { WorkTimePicker } from "./WorkTimePicker";
 
 type CalculatorFormProps = {
   calculator: CalculatorConfig;
@@ -133,6 +134,7 @@ export function CalculatorForm({
   const {
     control,
     handleSubmit,
+    setValue,
     formState: { isValid },
   } = useForm({
     resolver: zodResolver(schema),
@@ -177,6 +179,19 @@ export function CalculatorForm({
         </Typography>
         <Stack spacing={2}>
           {renderFields(requiredFields, control, values, preview)}
+          {calculator.workTime && (
+            <WorkTimePicker
+              config={calculator.workTime}
+              onApply={(timeValues) => {
+                for (const [fieldId, value] of Object.entries(timeValues)) {
+                  setValue(fieldId, value, {
+                    shouldDirty: true,
+                    shouldValidate: true,
+                  });
+                }
+              }}
+            />
+          )}
         </Stack>
       </Box>
 

@@ -32,6 +32,7 @@ export const crochetCalculator: CalculatorConfig = {
     minimumPeers: 3,
     calibrationFactor: 0,
   },
+  workTime: { type: "total", hoursField: "totalTime" },
   fields: [
     {
       id: "sizeCm",

@@ -1,0 +1,37 @@
+#pragma once
+#include "ui.h"
+
+const int PINOS[4] = {32, 33, 25, 26};  // K1..K4
+int repouso[4];
+bool estavel[4], leitura[4], longoFeito[4];
+unsigned long mudou[4], apertou[4], repetiu[4];
+
+void botoesIniciar() {
+  for (int i = 0; i < 4; i++) pinMode(PINOS[i], INPUT_PULLUP);
+  delay(100);
+  // Não aperte nenhum botão enquanto a placa liga
+  for (int i = 0; i < 4; i++) repouso[i] = digitalRead(PINOS[i]);
+}
+
+// K1/K4 repetem ao segurar; K2/K3 distinguem toque curto e longo
+Evento lerEvento() {
+  for (int i = 0; i < 4; i++) {
+    unsigned long t = millis();
+    bool agora = digitalRead(PINOS[i]) != repouso[i];
+    bool seta = i == 0 || i == 3;
+    if (agora != leitura[i]) { leitura[i] = agora; mudou[i] = t; }
+    if (t - mudou[i] > 25 && agora != estavel[i]) {
+      estavel[i] = agora;
+      if (agora) {
+        apertou[i] = repetiu[i] = t;
+        longoFeito[i] = false;
+        if (seta) return {(Botao)i, false};
+      } else if (!seta && !longoFeito[i]) return {(Botao)i, false};
+    }
+    if (estavel[i] && t - apertou[i] > 600) {
+      if (seta && t - repetiu[i] > 140) { repetiu[i] = t; return {(Botao)i, false}; }
+      if (!seta && !longoFeito[i]) { longoFeito[i] = true; return {(Botao)i, true}; }
+    }
+  }
+  return {NENHUM, false};
+}

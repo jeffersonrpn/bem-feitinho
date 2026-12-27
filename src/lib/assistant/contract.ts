@@ -5,7 +5,7 @@ import { z } from "zod";
  * and limits, so changes must be agreed with the Arduino side.
  */
 export const pairingRequestSchema = z.object({
-  codigo: z.string().regex(/^\d{8}$/),
+  codigo: z.string().regex(/^\d{4}$/),
 });
 
 export const workSessionRequestSchema = z.object({

@@ -44,7 +44,7 @@ describe("POST /api/dispositivo/parear", () => {
     vi.restoreAllMocks();
   });
 
-  it.each(["", "{}", '{"codigo":"123"}', '{"codigo":12345678}'])(
+  it.each(["", "{}", '{"codigo":"123"}', '{"codigo":1234}'])(
     "returns 400 for the body %j",
     async (body) => {
       const response = await pair(body);
@@ -61,14 +61,14 @@ describe("POST /api/dispositivo/parear", () => {
       error: null,
     });
 
-    const response = await pair('{"codigo":"01234567"}');
+    const response = await pair('{"codigo":"0123"}');
     const { token } = await response.json();
 
     expect(response.status).toBe(201);
     expect(token).toMatch(/^[\w-]{43}$/);
     expect(codes.eq).toHaveBeenCalledWith(
       "code_hash",
-      hashCredential("01234567"),
+      hashCredential("0123"),
     );
     expect(devices.insert).toHaveBeenCalledWith({
       user_id: "user-1",
@@ -79,7 +79,7 @@ describe("POST /api/dispositivo/parear", () => {
   it("returns 404 for a wrong, expired, or used code", async () => {
     const { devices } = mockDatabase({ data: null, error: null });
 
-    const response = await pair('{"codigo":"01234567"}');
+    const response = await pair('{"codigo":"0123"}');
 
     expect(response.status).toBe(404);
     expect(await response.json()).toEqual({ erro: "codigo_invalido" });
@@ -89,6 +89,6 @@ describe("POST /api/dispositivo/parear", () => {
   it("returns 500 when the database fails", async () => {
     mockDatabase({ data: null, error: new Error("offline") });
 
-    expect((await pair('{"codigo":"01234567"}')).status).toBe(500);
+    expect((await pair('{"codigo":"0123"}')).status).toBe(500);
   });
 });

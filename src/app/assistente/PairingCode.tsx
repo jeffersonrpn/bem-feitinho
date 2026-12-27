@@ -36,10 +36,10 @@ export function PairingCode() {
               aria-live="polite"
               sx={{ my: 1.5, fontVariantNumeric: "tabular-nums" }}
             >
-              {code.slice(0, 4)} {code.slice(4)}
+              {code}
             </Typography>
             <Typography color="text.secondary">
-              Digite este código no assistente. Ele vale por 10 minutos e só
+              Digite este código no assistente. Ele vale por 5 minutos e só
               pode ser usado uma vez.
             </Typography>
           </>

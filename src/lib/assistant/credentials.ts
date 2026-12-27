@@ -1,8 +1,8 @@
 import { createHash, randomBytes, randomInt } from "node:crypto";
 
-export const PAIRING_CODE_TTL_MS = 10 * 60 * 1000;
+export const PAIRING_CODE_TTL_MS = 5 * 60 * 1000;
 
-const PAIRING_CODE_DIGITS = 8;
+const PAIRING_CODE_DIGITS = 4;
 
 export function generatePairingCode() {
   return String(randomInt(10 ** PAIRING_CODE_DIGITS)).padStart(

@@ -81,7 +81,7 @@ from the calculator.
 ## Assistant device
 
 Signed-in users pair the ESP32 assistant at `/assistente`: the site shows an
-8-digit code, valid for 10 minutes, and the device exchanges it for its own
+4-digit code, valid for 5 minutes, and the device exchanges it for its own
 token. The device then sends timed work sessions, which can fill in the time
 fields of the calculators.
 

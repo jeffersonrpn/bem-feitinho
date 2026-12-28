@@ -1,6 +1,8 @@
 // Assistente pessoal v0.6.2
 #include "ui.h"
 #include "botoes.h"
+#include "trabalho.h"
+#include "sincronia.h"
 #include "app_ajustes.h"
 #include "app_cronometro.h"
 #include "app_site.h"
@@ -46,7 +48,7 @@ void desenharMenu() {
   tft.setTextColor(TINTA);
   nome(apps[selecionado].nome, 64, 6);
   sinalWifi();
-  if (cronRodando) tft.fillTriangle(7, 6, 7, 12, 11, 9, VERDE);  // o tempo está correndo
+  if (trabEstado() == RODANDO) tft.fillTriangle(7, 6, 7, 12, 11, 9, VERDE);  // o tempo está correndo
   for (int i = 0; i < TOTAL; i++) {
     bool sel = i == selecionado;
     int x = 2 + i * 32, y = sel ? 99 : 102;
@@ -77,14 +79,15 @@ void setup() {
   painelIniciar();
   tft.cp437(true);
   wifiIniciar();
-  cronIniciar();
-  siteIniciar();
+  trabIniciar();
+  sincIniciar();
   irParaMenu();
   mostrar();
 }
 
 void tratarBotao(Evento e) {
   tone(BUZZER, 2000, 30);
+  trabTocou();
   if (aberto < 0) {
     if (e.b == DIREITA)        { selecionado = (selecionado + 1) % TOTAL; desenharMenu(); }
     else if (e.b == ESQUERDA)  { selecionado = (selecionado + TOTAL - 1) % TOTAL; desenharMenu(); }
@@ -95,8 +98,8 @@ void tratarBotao(Evento e) {
 }
 
 void loop() {
-  cronManter();
-  siteManter();
+  trabManter();
+  sincManter();
   wifiManter(wifiOcupado() && aberto == AJUSTES);
   bool on = WiFi.status() == WL_CONNECTED;
   if (on != conectadoAntes) {

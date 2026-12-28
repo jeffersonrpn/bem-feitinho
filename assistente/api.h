@@ -28,7 +28,7 @@ void apiTarefa(void*) {
       http.collectHeaders(cab, 1);
       http.addHeader("Content-Type", "application/json");
       if (apiToken.length()) http.addHeader("Authorization", "Bearer " + apiToken);
-      apiStatus = http.POST(apiCorpo);
+      apiStatus = apiCorpo.length() ? http.POST(apiCorpo) : http.GET();
       // Páginas de erro em HTML podem ser grandes: só interessa JSON
       if (apiStatus > 0 && http.header("Content-Type").startsWith("application/json"))
         apiResposta = http.getString();
@@ -38,7 +38,7 @@ void apiTarefa(void*) {
   apiEstado = API_PRONTA;
   vTaskDelete(NULL);
 }
-// Um pedido por vez. Quem chamou lê apiStatus e apiResposta e devolve o estado a API_LIVRE
+// Um pedido por vez; sem corpo é GET. Quem chamou lê apiStatus e apiResposta e devolve o estado a API_LIVRE
 void apiEnviar(const String& caminho, const String& corpo, const String& token) {
   apiCaminho = caminho;
   apiCorpo = corpo;
@@ -50,12 +50,64 @@ void apiEnviar(const String& caminho, const String& corpo, const String& token) 
     apiEstado = API_PRONTA;
   }
 }
-// Lê um campo de texto de um JSON simples; "" se não existir
+// ---------- Leitor de JSON ----------
+// Suficiente para as respostas do contrato: objetos com textos, números e null, e uma lista deles
+struct Json {
+  const String& s;
+  int i = 0;
+  bool ok = true;
+  Json(const String& texto) : s(texto) {}
+  char ver() {
+    while (i < (int)s.length() && (s[i] == ' ' || s[i] == '\n' || s[i] == '\r' || s[i] == '\t')) i++;
+    return i < (int)s.length() ? s[i] : 0;
+  }
+  bool come(char c) {
+    if (ver() != c) return false;
+    i++;
+    return true;
+  }
+  void exige(char c) { if (!come(c)) ok = false; }
+  // O contrato só envia ASCII, sem aspas nem barras; o resto é aceito, mas vira '?'
+  String texto() {
+    String r = "";
+    exige('"');
+    while (ok) {
+      if (i >= (int)s.length()) { ok = false; break; }
+      char c = s[i++];
+      if (c == '"') break;
+      if (c == '\\') {
+        if (i < (int)s.length() && s[i++] == 'u') i += 4;
+        c = '?';
+      }
+      r += c >= 0x20 && c < 0x7F ? c : '?';
+    }
+    return r;
+  }
+  // Texto, número, true, false ou null, como texto
+  String valor() {
+    if (ver() == '"') return texto();
+    String r = "";
+    while (i < (int)s.length() && (isalnum(s[i]) || s[i] == '-' || s[i] == '+' || s[i] == '.')) r += s[i++];
+    if (!r.length()) ok = false;
+    return r;
+  }
+  // Próxima chave de um objeto já aberto; false no fim dele
+  bool chave(String* nome) {
+    if (!ok || come('}')) return false;
+    come(',');
+    *nome = texto();
+    exige(':');
+    return ok;
+  }
+};
+// Lê um campo do objeto da resposta; "" se não existir ou for null
 String apiCampo(const char* nome) {
-  int i = apiResposta.indexOf("\"" + String(nome) + "\"");
-  if (i < 0) return "";
-  i = apiResposta.indexOf(':', i);
-  int a = i < 0 ? -1 : apiResposta.indexOf('"', i);
-  int b = a < 0 ? -1 : apiResposta.indexOf('"', a + 1);
-  return b < 0 ? String("") : apiResposta.substring(a + 1, b);
+  Json j(apiResposta);
+  String k;
+  j.exige('{');
+  while (j.chave(&k)) {
+    String v = j.valor();
+    if (k == nome && j.ok) return v == "null" ? String("") : v;
+  }
+  return "";
 }

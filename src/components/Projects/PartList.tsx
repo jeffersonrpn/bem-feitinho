@@ -53,7 +53,7 @@ function DurationFields({ seconds = 0 }: { seconds?: number }) {
         label="Minutos"
         type="number"
         defaultValue={minutes % 60}
-        slotProps={{ htmlInput: { min: 0, max: 59, step: 1 } }}
+        slotProps={{ htmlInput: { min: 0, step: 1 } }}
       />
     </Box>
   );

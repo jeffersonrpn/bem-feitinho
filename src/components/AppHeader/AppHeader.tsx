@@ -84,10 +84,17 @@ export function AppHeader({
                 </MenuItem>
                 <MenuItem
                   component={Link}
+                  href="/projetos"
+                  onClick={() => setAnchorEl(null)}
+                >
+                  Projetos
+                </MenuItem>
+                <MenuItem
+                  component={Link}
                   href="/historico"
                   onClick={() => setAnchorEl(null)}
                 >
-                  Histórico de projetos
+                  Histórico de cálculos
                 </MenuItem>
                 <MenuItem
                   component={Link}

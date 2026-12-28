@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { calculators } from ".";
 import { createCalculatorSchema } from "./schema";
-import { formatDuration, getWorkTimeValues } from "./work-time";
+import { formatDuration, getWorkTimeValues, parseDuration } from "./work-time";
 
 const total = { type: "total", hoursField: "totalTime" } as const;
 const perSession = {
@@ -46,8 +46,27 @@ describe("getWorkTimeValues", () => {
   );
 });
 
+describe("parseDuration", () => {
+  it.each([
+    ["1", "30", 5400],
+    ["", "45", 2700],
+    ["2", "", 7200],
+    ["0", "90", 5400],
+    ["24", "0", 86400],
+    ["24", "1", null],
+    ["", "", null],
+    ["0", "0", null],
+    ["-1", "90", null],
+    ["1.5", "0", null],
+    ["x", "10", null],
+  ])("reads %j hours and %j minutes as %j", (hours, minutes, expected) => {
+    expect(parseDuration(hours, minutes)).toBe(expected);
+  });
+});
+
 describe("formatDuration", () => {
   it.each([
+    [0, "0 min"],
     [20, "1 min"],
     [2700, "45 min"],
     [3600, "1 h"],

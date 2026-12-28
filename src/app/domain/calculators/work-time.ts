@@ -8,7 +8,8 @@ export type WorkSession = {
 };
 
 export function formatDuration(seconds: number) {
-  const totalMinutes = Math.max(1, Math.round(seconds / 60));
+  // A short part still shows as one minute, but an empty total does not.
+  const totalMinutes = seconds > 0 ? Math.max(1, Math.round(seconds / 60)) : 0;
   const hours = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
 
@@ -17,6 +18,24 @@ export function formatDuration(seconds: number) {
   }
 
   return minutes === 0 ? `${hours} h` : `${hours} h ${minutes} min`;
+}
+
+export const MAX_PART_SECONDS = 86_400;
+
+/** Reads a duration typed as hours and minutes. Null means it is not valid. */
+export function parseDuration(hours: string, minutes: string) {
+  const parsedHours = Number(hours || 0);
+  const parsedMinutes = Number(minutes || 0);
+  const seconds = parsedHours * 3600 + parsedMinutes * 60;
+
+  return Number.isInteger(parsedHours) &&
+    Number.isInteger(parsedMinutes) &&
+    parsedHours >= 0 &&
+    parsedMinutes >= 0 &&
+    seconds > 0 &&
+    seconds <= MAX_PART_SECONDS
+    ? seconds
+    : null;
 }
 
 /** Converts timed sessions into the values of the calculator's time fields. */

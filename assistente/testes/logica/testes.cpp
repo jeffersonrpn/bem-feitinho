@@ -203,9 +203,44 @@ CASO("UC-22: uma noite sozinho, com o último toque aos 963 s, termina em 5163 s
   trabTocou();
   anda(8 * 3600);
   CONFERE(trabEstado() == PAUSADO && trabSegundos() == 5163);
-  CONFERE(trabAviso() == std::string("Pausado sozinho"));
+  CONFERE(trabPausouSozinho());
+  ligar();
+  CONFERE(trabPausouSozinho());  // religar não transforma em pausa da pessoa
   std::string r = digitar("relatorio");
   CONFERE(contem(r, "(5163 s)") && contem(r, "pausou sozinho: 1") && contem(r, "ainda ligado"));
+}
+CASO("UC-22: a pergunta vem depois de 1, 2 ou 3 horas, ou nunca, e a escolha fica gravada") {
+  for (int i = 0; i < PERGUNTA_N; i++) {
+    novo(true, false);
+    CONFERE(perguntaOpcao == 0 && perguntaEscolher(i));
+    ligar();
+    CONFERE(perguntaOpcao == i);
+    trabAlternar();
+    if (!PERGUNTA_HORAS[i]) {
+      anda(25 * 3600);
+      CONFERE(!trabPergunta() && trabSegundos() == 86400 && trabPausouSozinho());
+      continue;
+    }
+    anda(PERGUNTA_HORAS[i] * 3600 - 1);
+    CONFERE(!trabPergunta());
+    anda(1);
+    CONFERE(trabPergunta() && trabResta() == 600);
+    anda(590);
+    CONFERE(trabResta() == 10 && trabEstado() == RODANDO);
+    anda(10);
+    CONFERE(trabPausouSozinho());
+    // Continuar e pausar pelo botão volta a ser a pausa comum
+    trabAlternar(); anda(5);
+    CONFERE(!trabPausouSozinho());
+    trabAlternar();
+    CONFERE(trabEstado() == PAUSADO && !trabPausouSozinho());
+    ligar();
+    CONFERE(!trabPausouSozinho());
+  }
+  novo(true, false);
+  nvs.falhar = true;
+  CONFERE(!perguntaEscolher(2) && perguntaOpcao == 0);
+  nvs.falhar = false;
 }
 CASO("Estresse: 24 horas sem toque, com o Wi-Fi caindo, contam cada segundo") {
   novo();

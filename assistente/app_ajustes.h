@@ -4,8 +4,8 @@
 #include "standby.h"
 #include "app_site.h"
 
-enum { OPCAO_WIFI, OPCAO_SYNC, OPCAO_STANDBY, OPCOES };  // linhas do menu de Ajustes
-enum TelaAj { AJ_MENU, AJ_SYNC, AJ_STANDBY, AJ_WIFI, AJ_BUSCA, AJ_REDES, AJ_NOME, AJ_SENHA, AJ_CONECTA, AJ_AVISO };
+enum { OPCAO_WIFI, OPCAO_SYNC, OPCAO_STANDBY, OPCAO_PERGUNTA, OPCOES };  // linhas do menu de Ajustes
+enum TelaAj { AJ_MENU, AJ_SYNC, AJ_STANDBY, AJ_PERGUNTA, AJ_WIFI, AJ_BUSCA, AJ_REDES, AJ_NOME, AJ_SENHA, AJ_CONECTA, AJ_AVISO };
 TelaAj aj, depoisAviso;
 int ajSel, nRedes;
 String redes[21], ssid, senha;
@@ -32,7 +32,7 @@ void ajPontos() {
 void aviso(const char* l1, const String& l2, uint16_t cor, TelaAj volta) {
   aj = AJ_AVISO;
   depoisAviso = volta;
-  ajCena(cor, volta == AJ_STANDBY ? "Standby" : "Wi-Fi");
+  ajCena(cor, volta == AJ_STANDBY ? "Standby" : volta == AJ_PERGUNTA ? "Pergunta" : "Wi-Fi");
   sinalizar(cor == VERDE ? 'v' : '!', 97, 42, PAPEL);
   tft.setTextColor(cor);
   centralizado(l1, 64, 88);
@@ -47,13 +47,19 @@ void esperando(const char* msg, const String& detalhe) {
 }
 void ajDesenhar() {
   if (aj == AJ_MENU) {
-    String it[OPCOES] = {"Wi-Fi", "Sync", String("Standby: ") + STANDBY_NOME[standbyOpcao]};
+    String it[OPCOES] = {"Wi-Fi", "Sync", String("Standby: ") + STANDBY_NOME[standbyOpcao],
+                         String("Pergunta: ") + PERGUNTA_NOME[perguntaOpcao]};
     lista("Ajustes", it, OPCOES, ajSel);
   } else if (aj == AJ_STANDBY) {
     String it[STANDBY_N];
     for (int i = 0; i < STANDBY_N; i++) it[i] = STANDBY_NOME[i];
     lista("Apagar a tela em", it, STANDBY_N, ajSel);
     sinalizar('v', 114, linhaY(standbyOpcao) + 8, VERDE);  // a opção em uso
+  } else if (aj == AJ_PERGUNTA) {
+    String it[PERGUNTA_N];
+    for (int i = 0; i < PERGUNTA_N; i++) it[i] = PERGUNTA_NOME[i];
+    lista("Sem toque, perguntar", it, PERGUNTA_N, ajSel);
+    sinalizar('v', 114, linhaY(perguntaOpcao) + 8, VERDE);
   } else if (aj == AJ_WIFI) {
     bool on = WiFi.status() == WL_CONNECTED;
     String it[] = {"Buscar redes", "Status", ssidSalvo.length() ? "Esquecer rede" : "(nenhuma salva)"};
@@ -109,6 +115,7 @@ bool ajEvento(Evento e) {
     if (e.b == CONFIRMAR && depoisAviso == AJ_SENHA) pedirSenha();
     else if (e.b == CONFIRMAR || e.b == VOLTAR) {
       if (depoisAviso == AJ_STANDBY) ajIr(AJ_STANDBY, standbyOpcao);
+      else if (depoisAviso == AJ_PERGUNTA) ajIr(AJ_PERGUNTA, perguntaOpcao);
       else ajIr(AJ_WIFI);
     }
     return true;
@@ -120,18 +127,24 @@ bool ajEvento(Evento e) {
     }
     return true;
   }
-  int n = aj == AJ_MENU ? OPCOES : aj == AJ_STANDBY ? STANDBY_N : aj == AJ_WIFI ? 3 : nRedes;
+  int n = aj == AJ_MENU ? OPCOES : aj == AJ_STANDBY ? STANDBY_N : aj == AJ_PERGUNTA ? PERGUNTA_N : aj == AJ_WIFI ? 3 : nRedes;
   if (e.b == DIREITA || e.b == ESQUERDA) {
     ajSel = (ajSel + (e.b == DIREITA ? 1 : n - 1)) % n;
     ajDesenhar();
   } else if (e.b == VOLTAR) {
     if (aj == AJ_MENU) return false;
     if (aj == AJ_STANDBY) ajIr(AJ_MENU, OPCAO_STANDBY);
+    else if (aj == AJ_PERGUNTA) ajIr(AJ_MENU, OPCAO_PERGUNTA);
     else ajIr(aj == AJ_WIFI ? AJ_MENU : AJ_WIFI);
   } else if (e.b == CONFIRMAR) {
     if (aj == AJ_MENU && ajSel == OPCAO_SYNC) { aj = AJ_SYNC; siteEntrar(); }
     else if (aj == AJ_MENU && ajSel == OPCAO_STANDBY) ajIr(AJ_STANDBY, standbyOpcao);
+    else if (aj == AJ_MENU && ajSel == OPCAO_PERGUNTA) ajIr(AJ_PERGUNTA, perguntaOpcao);
     else if (aj == AJ_MENU) ajIr(AJ_WIFI);
+    else if (aj == AJ_PERGUNTA) {
+      if (perguntaEscolher(ajSel)) ajIr(AJ_MENU, OPCAO_PERGUNTA);
+      else aviso("Falha ao guardar", "Tente novamente", VERMELHO, AJ_PERGUNTA);
+    }
     else if (aj == AJ_STANDBY) {
       if (standbyEscolher(ajSel)) ajIr(AJ_MENU, OPCAO_STANDBY);
       else aviso("Falha ao guardar", "Tente novamente", VERMELHO, AJ_STANDBY);

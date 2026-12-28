@@ -1,4 +1,4 @@
-// Assistente pessoal v0.9.0
+// Assistente pessoal v0.10.0
 #include "ui.h"
 #include "botoes.h"
 #include "standby.h"
@@ -63,7 +63,11 @@ bool perguntando = false;
 void perguntaManter() {
   bool apito = trabApito();
   if (apito) tone(BUZZER, 1500, 400);
-  if (trabPergunta()) cronDesenharPergunta();
+  static unsigned long quadro = 0;
+  if (trabPergunta()) {
+    if (!perguntando || millis() / 250 != quadro) cronDesenharPergunta();
+    quadro = millis() / 250;
+  }
   else if (perguntando) {
     selecionado = aberto = 0;
     cronAbrirTempo();
@@ -85,7 +89,7 @@ void diagnostico() {
 
 void setup() {
   Serial.begin(115200);
-  Serial.printf("\nAssistente v0.9.0, motivo do reinicio: %d\n", (int)esp_reset_reason());
+  Serial.printf("\nAssistente v0.10.0, motivo do reinicio: %d\n", (int)esp_reset_reason());
   pinMode(TFT_BLK, OUTPUT);
   digitalWrite(TFT_BLK, HIGH);
   botoesIniciar();

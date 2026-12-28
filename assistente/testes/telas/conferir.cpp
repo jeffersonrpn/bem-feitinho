@@ -217,8 +217,8 @@ int main() {
   apertar(CONFIRMAR);
   apertar(VOLTAR);
   apertar(VOLTAR);
-  for (int i = 0; i < 120 && !naTela("Pausado sozinho"); i++) esperar(60);
-  CONFERIR(naTela("Projeto novo 1") && naTela("Pausado sozinho"));
+  for (int i = 0; i < 120 && !naTela("PAUSADO SOZINHO"); i++) esperar(60);
+  CONFERIR(naTela("Projeto novo 1") && naTela("PAUSADO SOZINHO"));
   foto("uc22-sem-resposta");
 
   // UC-23: concluir pede confirmação e vale também no site
@@ -279,6 +279,30 @@ int main() {
   foto("standby-falha");
   memoriaFalha = false;
   apertar(CONFIRMAR);
+  // UC-22: a pergunta fica logo abaixo do Standby
+  apertar(VOLTAR);
+  apertar(DIREITA);
+  CONFERIR(ajSel == OPCAO_PERGUNTA && naTela("Pergunta: 1 hora"));
+  foto("ajustes-pergunta");
+  apertar(CONFIRMAR);
+  CONFERIR(naTela("1 hora") && naTela("2 horas") && naTela("3 horas") && naTela("Nunca"));
+  foto("pergunta-opcoes");
+  apertar(ESQUERDA);
+  memoriaFalha = true;
+  apertar(CONFIRMAR);
+  CONFERIR(naTela("Falha ao guardar") && perguntaOpcao == 0);
+  memoriaFalha = false;
+  apertar(CONFIRMAR);
+  CONFERIR(aj == AJ_PERGUNTA && ajSel == 0);
+  apertar(ESQUERDA);
+  apertar(CONFIRMAR);
+  CONFERIR(naTela("Pergunta: Nunca") && memoria["cronometro/horas"] == "0");
+  apertar(CONFIRMAR);
+  apertar(DIREITA);
+  apertar(CONFIRMAR);
+  CONFERIR(naTela("Pergunta: 1 hora") && memoria["cronometro/horas"] == "1");
+  apertar(ESQUERDA);
+  apertar(CONFIRMAR);
   apertar(DIREITA);
   apertar(CONFIRMAR);
   CONFERIR(naTela("Standby: 5 seg") && memoria["standby/seg"] == "5");
@@ -307,7 +331,9 @@ int main() {
       CONFERIR(!luz());
     }
   apertar(DIREITA);
-  apertar(DIREITA);  // o segundo toque já vale: de Standby para Wi-Fi
+  apertar(DIREITA);  // o segundo toque já vale: de Standby para Pergunta
+  CONFERIR(ajSel == OPCAO_PERGUNTA);
+  apertar(DIREITA);
   CONFERIR(ajSel == 0);
   // Um toque longo que começou com a tela acesa não é cortado pelo standby
   andar(4700);
@@ -362,7 +388,7 @@ int main() {
   andar(6000);
   CONFERIR(!luz() && trabEstado() == PAUSADO);
   apertar(VOLTAR);
-  CONFERIR(luz() && naTela("Pausado sozinho"));
+  CONFERIR(luz() && naTela("PAUSADO SOZINHO"));
 
   // A escolha volta depois de religar; sem escolha, são 30 segundos
   standbyOpcao = 2;

@@ -13,8 +13,7 @@ struct Evento { Botao b; bool longo; };
 
 constexpr uint16_t cor(uint8_t r, uint8_t g, uint8_t b) { return (r >> 3) << 11 | (g >> 2) << 5 | b >> 3; }
 const uint16_t TINTA = cor(0x2c, 0x18, 0x3c), PAPEL = cor(0xff, 0xfa, 0xf2), CREME = cor(0xfd, 0xf0, 0xda),
-               CHAO = cor(0xfd, 0xc7, 0x85), MADEIRA = cor(0xb8, 0x6c, 0x48), TAPETE = cor(0xbc, 0xd8, 0x7c),
-               BORDA_TAPETE = cor(0x5c, 0xa4, 0x80), AMARELO = cor(0xfd, 0xce, 0x4a), FEIXE = cor(0xb0, 0xe2, 0xfa),
+               CHAO = cor(0xfd, 0xc7, 0x85), AMARELO = cor(0xfd, 0xce, 0x4a), FEIXE = cor(0xb0, 0xe2, 0xfa),
                AZUL = cor(0x1c, 0x6c, 0xc4), VERDE = cor(0x20, 0x78, 0x38), VERMELHO = cor(0xc0, 0x28, 0x40),
                AMBAR = cor(0xa0, 0x54, 0x00), ROXO = cor(0x70, 0x50, 0xc0);
 
@@ -74,17 +73,16 @@ void telaAcender() {
 }
 
 // ---------- Desenhos de desenhos.h ----------
-void desenho(const uint8_t* d, int x, int y, int l, int a, const uint16_t* paleta = PALETA, bool transparente = true) {
+void desenho(const uint8_t* d, int x, int y, int l, int a) {
   uint16_t* tela = tft.getBuffer();
   for (int j = 0; j < a; j++)
     for (int i = 0; i < l; i++) {
-      uint8_t v = d[(j * l + i) / 2];
-      v = i % 2 ? v & 15 : v >> 4;
+      uint8_t v = d[j * l + i];
       int px = x + i, py = y + j;
-      if ((v || !transparente) && px >= 0 && px < 128 && py >= 0 && py < 128) tela[py * 128 + px] = paleta[v];
+      if (v && px >= 0 && px < 128 && py >= 0 && py < 128) tela[py * 128 + px] = PALETA[v];
     }
 }
-void gato(const uint8_t* quadro, int x, int y, int altura = GATO_A) { desenho(quadro, x, y, GATO_L, altura); }
+void gato(const uint8_t* quadro, int x, int y) { desenho(quadro, x, y, GATO_L, GATO_A); }
 
 // ---------- Peças das telas ----------
 void centralizado(const char* s, int cx, int y) {
@@ -124,19 +122,20 @@ void sinalizar(char c, int cx, int cy, uint16_t cor) {
   tft.setTextSize(1);
   tft.setTextColor(TINTA);
 }
-void titulo(const char* s) {
-  tft.fillScreen(CREME);
+void barra(const char* s) {
   painel(2, 1, 124, 14, PAPEL);
   tft.setTextColor(TINTA);
   nome(s, 64, 4);
 }
-// Título, parede, chão a partir de `chao` e o tapete do gato
-void cena(const char* nome, int chao) {
-  titulo(nome);
-  tft.fillRect(0, chao, 128, 128 - chao, CHAO);
-  tft.drawFastHLine(0, chao, 128, MADEIRA);
-  tft.fillRoundRect(10, chao + 6, 108, 16, 8, BORDA_TAPETE);
-  tft.fillRoundRect(11, chao + 6, 106, 14, 7, TAPETE);
+void titulo(const char* s) {
+  tft.fillScreen(CREME);
+  barra(s);
+}
+// Título por cima de um cenário de tela inteira
+void cena(const char* nome, const uint8_t* cenario) {
+  tft.fillScreen(CREME);
+  desenho(cenario, 0, 0, 128, 128);
+  barra(nome);
 }
 // Caixa de texto embaixo de uma cena
 void caixa() {

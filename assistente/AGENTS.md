@@ -30,7 +30,8 @@ Tudo fica na raiz da pasta, para aparecer como abas na Arduino IDE.
 - `assistente.ino`: lista de apps, menu, `setup` e `loop`
 - `botoes.h`: pinos e a tarefa que lê os botões a cada 5 ms. O `loop` recebe os toques por `proximoEvento`.
 - `ui.h`: tela, cores e peças comuns (título, cena, painel, caixa, lista)
-- `desenhos.h`: gatinho, personas, ícones e sala. É gerado por `arte/gerar.py` (`python3 arte/gerar.py`, precisa de Pillow). Não editar à mão.
+- `desenhos.h`: gatinho, personas, ícones e cenários. É gerado por `node arte/gerar.mjs` a partir dos PNG de `arte/png/`. Não editar à mão.
+- `arte/png/`: os desenhos originais. O Jeff os edita no Aseprite; não redesenhar nem gerar por cima sem ele pedir. `arte/README.md` traz tamanhos, regras e posições; atualizar quando uma posição mudar.
 - `standby.h`: apaga a tela depois de um tempo sem toque
 - `teclado.h`: teclado na tela
 - `rede.h`: conexão Wi-Fi, sem telas. Não renomear para `wifi.h`, que no Windows se confunde com `WiFi.h`.
@@ -58,7 +59,7 @@ A pasta e o arquivo `.ino` precisam manter o mesmo nome.
 - O Monitor Serial (115200) mostra o motivo do reinício e a memória livre a cada 5 s.
 - Usar as cores de `ui.h`, não as `ST77XX_*`.
 - Um texto centralizado tem no máximo 20 letras.
-- Um app novo precisa de um ícone 16x16 e de dois quadros do gato em `arte/gerar.py`. O menu comporta quatro apps.
+- Um app novo precisa de um ícone 16x16 e de dois quadros do gato em `arte/png/`. O menu comporta quatro apps.
 - Não há barra com os nomes dos botões. Eles fazem o mesmo em toda tela: ESQUERDA/CIMA, VOLTAR/CANCELAR, CONFIRMAR ("OK" nos textos) e DIREITA/BAIXO. Uma função que foge disso, como segurar um botão, precisa de um texto na própria tela.
 - Ajustes e suas listas usam só `lista()`, sem gato nem cenário. As opções, em ordem: Wi-Fi, Sync, Standby e Pergunta.
 

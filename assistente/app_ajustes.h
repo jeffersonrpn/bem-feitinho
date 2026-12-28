@@ -16,8 +16,8 @@ bool wifiOcupado() { return aj >= AJ_BUSCA && aj <= AJ_CONECTA; }
 
 // Gato com um balão ao lado e o texto embaixo
 void ajCena(uint16_t cor, const char* nome = "Wi-Fi") {
-  cena(nome, 62);
-  gato(AJUSTES_0, 4, 23);
+  cena(nome, CENARIO_CONVERSA);
+  gato(GATO_AJUSTES_1, 4, 23);
   painel(72, 27, 50, 30, cor);
   tft.fillTriangle(66, 52, 73, 44, 73, 51, cor);
   tft.drawLine(66, 52, 72, 44, TINTA);

@@ -33,6 +33,8 @@ unsigned long parteMs = 0, parteDesde = 0;
 unsigned long parteFim = 0;  // fim do trabalho em segundos Unix; 0 = relógio sem acerto
 unsigned long toqueEm = 0, perguntaEm = 0, apitoEm = 0;
 bool pergunta = false, apitar = false;
+bool trabSemPergunta = false;    // ligado só durante o teste de estresse (estresse.h)
+unsigned long trabSozinho = 0;  // vezes que o tempo pausou por falta de resposta
 const char* avisoTexto = "";
 unsigned int versao = 0;
 
@@ -386,12 +388,13 @@ void trabManter() {
   if (trabSegundos() >= PARTE_LIMITE) { partePausar(); return; }
   if (t - parteDesde >= 60000) parteGravar();
   if (!pergunta) {
-    if (t - toqueEm < ESQUECIDO_MS) return;
+    if (trabSemPergunta || t - toqueEm < ESQUECIDO_MS) return;
     pergunta = apitar = true;
     perguntaEm = apitoEm = t;
     versao++;
   } else if (t - perguntaEm >= RESPOSTA_MS) {
     partePausar();  // o tempo fica: a pessoa decide se guarda ou apaga
+    trabSozinho++;
     avisar("Pausado sozinho");
   } else if (t - apitoEm >= APITO_MS) {
     apitar = true;

@@ -312,8 +312,10 @@ int main() {
   unsigned long comeco = relogio;
   andar(600000);
   CONFERIR(!luz() && trabEstado() == RODANDO);
+  CONFERIR(cpuMhz == 80);  // sem tela, o processador economiza
   apertar(CONFIRMAR);
   CONFERIR(luz() && naTela("Crochetando") && naTela("00:10:00") && relogio - comeco < 601000);
+  CONFERIR(cpuMhz == 240);
   apertar(CONFIRMAR);
   CONFERIR(naTela("Segure OK: guardar"));
   apertar(CONFIRMAR);

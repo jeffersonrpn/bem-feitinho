@@ -52,6 +52,28 @@ inline time_t relogioSimulado(time_t*) { return agoraUnix; }
 inline uint32_t esp_random() { return (uint32_t)rand() * 2u + (rand() & 1); }
 inline void configTime(long, int, const char*, const char* = nullptr) {}
 
+// Placa: motivo do reinício, memória e Monitor Serial
+inline int motivoReinicio = 1;
+inline int esp_reset_reason() { return motivoReinicio; }
+struct EspSimulado {
+  unsigned long livre = 180000, bloco = 100000;
+  unsigned long getMinFreeHeap() { return livre; }
+  unsigned long getMaxAllocHeap() { return bloco; }
+};
+inline EspSimulado ESP;
+struct SerialSimulado {
+  std::string entrada, saida;
+  int available() { return entrada.size(); }
+  int read() { int c = entrada[0]; entrada.erase(0, 1); return c; }
+  template <class... A> void printf(const char* f, A... a) {
+    char s[400];
+    snprintf(s, sizeof(s), f, a...);
+    saida += s;
+  }
+  void printf(const char* s) { saida += s; }
+};
+inline SerialSimulado Serial;
+
 // FreeRTOS: a tarefa fica pendente até o teste chamar rodarTarefa()
 enum { pdPASS = 1 };
 inline std::function<void()> tarefa;

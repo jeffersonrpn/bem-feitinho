@@ -29,8 +29,9 @@ void wifiIniciar() {
   });
   if (ssidSalvo.length()) wifiTentar(ssidSalvo, senhaSalva);
 }
-// Chamado sempre no loop: reconecta a rede salva a cada 30 s
-void wifiManter(bool ocupado) {
+// Chamado sempre no loop: reconecta a rede salva a cada 30 s, ou 5 min com a tela apagada.
+// Cada tentativa gasta energia e segura o loop por 100 ms
+void wifiManter(bool ocupado, bool descanso) {
   if (!ocupado && ssidSalvo.length() && WiFi.status() != WL_CONNECTED &&
-      millis() - ultimaTentativa > 30000) wifiTentar(ssidSalvo, senhaSalva);
+      millis() - ultimaTentativa > (descanso ? 300000 : 30000)) wifiTentar(ssidSalvo, senhaSalva);
 }

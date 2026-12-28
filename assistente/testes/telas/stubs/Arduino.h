@@ -69,6 +69,9 @@ struct SerialFalso {
   void begin(int) {}
   template <class... A> void printf(A...) {}
   template <class A> void println(A) {}
+  int available() { return entrada.size(); }
+  int read() { int c = entrada[0]; entrada.erase(0, 1); return c; }
+  std::string entrada;  // o que a pessoa digitou no Monitor Serial
 };
 inline SerialFalso Serial;
 struct EspFalso {
@@ -97,6 +100,10 @@ inline int xQueueReceive(Fila* f, void* p, int) {
   f->itens.pop_front();
   return 1;
 }
+inline int xQueuePeek(Fila* f, void*, int) { return !f->itens.empty(); }
+inline int cpuMhz = 240;
+inline bool setCpuFrequencyMhz(int m) { cpuMhz = m; return true; }
+inline int getCpuFrequencyMhz() { return cpuMhz; }
 inline void vTaskDelay(int) {}
 inline void vTaskDelete(void*) {}
 // A tarefa de rede não roda sozinha: o teste a executa em responderRede()

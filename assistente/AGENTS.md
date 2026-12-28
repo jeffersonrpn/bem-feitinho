@@ -33,6 +33,7 @@ Tudo fica na raiz da pasta, para aparecer como abas na Arduino IDE.
 - `teclado.h`: teclado na tela
 - `rede.h`: conexão Wi-Fi, sem telas. Não renomear para `wifi.h`, que no Windows se confunde com `WiFi.h`.
 - `trabalho.h`: projetos, cronômetro e fila de partes, sem telas
+- `estresse.h`: teste de estresse e diário da placa, pelo Monitor Serial, sem telas
 - `sincronia.h`: pareamento, envios e lista de projetos, sem telas
 - `app_*.h`: telas e botões, um arquivo por app. `app_cronometro.h` aparece como "Hora do Crochê" e `app_site.h` como "Sync".
 - `api.h`: pedidos HTTPS ao site, em uma tarefa separada, e o leitor de JSON
@@ -88,11 +89,25 @@ Preferences:
 | `cronometro` | `id`, `ms` e `fim` da parte atual; `proj`, o projeto escolhido; `novo`, o contador de nomes |
 | `fila` | uma chave por parte (`0` a `39`): `uuid,segundos,fim,projeto` |
 | `projetos` | uma chave por projeto (`0` a `29`): `uuid,segundos,marcas,nome` |
+| `estresse` | uma chave por vez que a placa ligou (`0` a `5`), com os campos de `EstRegistro`; `teste`, se o teste está ligado |
 | `site` | `token` e `recusada`, a última parte recusada com `400` |
 
 - Nas marcas, `c` = falta criar no site, `f` = falta concluir no site, `s` = saiu da lista do site com a parte ainda aberta.
 - Até a versão 0.6.2, a fila era um texto só em `cronometro/fila`. `filaMigrar()` converte na primeira vez que a versão nova liga. Não remover.
 - Ao mudar uma gravação, pensar no que acontece se a energia cair entre duas delas. O teste "energia caindo em qualquer gravação" confere isso.
+
+## Teste de estresse e diário (`estresse.h`)
+
+- Comandos no Monitor Serial (115200, com nova linha): `teste`, `fim` e `relatorio`.
+- O teste usa o cronômetro de verdade e só desliga a pergunta do cronômetro esquecido. O limite de 24 horas continua. Termina com `fim` ou quando a parte é guardada ou apagada, e sobrevive a um reinício.
+- O diário funciona sempre. Grava a cada 10 minutos (1 minuto no teste) quanto tempo a placa ficou ligada, o cronômetro, a memória, a maior pausa do loop e as quedas do Wi-Fi.
+- O motivo do reinício de uma vez diz como a vez anterior terminou. Abrir o Monitor Serial costuma reiniciar a placa, e aparece como falta de energia.
+
+## Consumo e desempenho
+
+- `descansar()`, no fim do `loop`, para o processador até o próximo toque: no máximo 5 ms com a tela acesa e 100 ms com ela apagada.
+- Com a tela apagada, o processador baixa de 240 para 80 MHz, menos durante um pedido ao site. Não usar menos de 80 MHz: o Wi-Fi para.
+- Sem rede, o aparelho tenta conectar a cada 30 s com a tela acesa e a cada 5 min com ela apagada. Ao acender, tenta na hora.
 
 ## Sincronia (`sincronia.h`)
 

@@ -1,6 +1,6 @@
 # Pinagem e solda do assistente
 
-A tela, os botões e a buzina usam 11 pinos de sinal da ESP32, já definidos no programa (versão 0.10.0). A parte de energia ainda é um plano, porque as peças não foram compradas.
+A tela, os botões e a buzina usam 11 pinos de sinal da ESP32, já definidos no programa (versão 0.10.0). A parte de energia ainda é um plano: os módulos já foram escolhidos, mas não chegaram.
 
 Os nomes e as posições vêm das fotos das duas placas do Jeff: uma NodeMCU ESP-32S V1.1, de 38 pinos, e o módulo "1.44-128X128 RGB-TFT", de 12 pinos. O número é o GPIO: o 18 aparece como `P18` na placa.
 
@@ -40,27 +40,50 @@ Use a buzina **piezo passiva**, tipo TDK PS1240. Uma passiva magnética, de 16 o
 
 ## Energia (planejada)
 
-Esta é a versão simples, recomendada para o primeiro protótipo: carregue sempre com a chave desligada.
+Esta é a versão simples, recomendada para o primeiro protótipo: carregue sempre com a chave desligada. Os nomes vêm das imagens dos anúncios, então confira cada um quando as placas chegarem.
+
+- **Carregador:** TP4056 USB-C com proteção. Com os quatro furos em cima e o USB embaixo, a ordem é `OUT+`, `B+`, `B-`, `OUT-`.
+- **Placa de energia:** XL63070, com o chip TPS63070. A entrada fica em uma ponta (`VIN` e `GND`) e a saída na outra (`VOUT` e `GND`).
 
 | De | Para | Fio |
 | --- | --- | --- |
-| Bateria, positivo | Carregador TP4056, `B+` | vermelho, 26 AWG |
-| Bateria, negativo | Carregador TP4056, `B-` | preto, 26 AWG |
-| Carregador, `OUT+` | Placa TPS63020, `VIN` | vermelho, 26 AWG |
-| Carregador, `OUT-` | Placa TPS63020, `GND` | preto, 26 AWG |
-| Placa TPS63020, `VOUT` (3,3 V) | ESP32, `3V3` | vermelho, 26 AWG |
-| Placa TPS63020, `GND` | ESP32, `GND` | preto, 26 AWG |
-| Chave SS12D00 | Placa TPS63020, `EN` | ver abaixo |
+| Bateria, positivo | Carregador, `B+` | vermelho, 26 AWG |
+| Bateria, negativo | Carregador, `B-` | preto, 26 AWG |
+| Carregador, `OUT+` | XL63070, `VIN` | vermelho, 26 AWG |
+| Carregador, `OUT-` | XL63070, `GND` ao lado do `VIN` | preto, 26 AWG |
+| XL63070, `VOUT` (3,3 V) | ESP32, `3V3` | vermelho, 26 AWG |
+| XL63070, `GND` ao lado do `VOUT` | ESP32, `GND` | preto, 26 AWG |
+| Chave SS12D00, pino do meio | XL63070, `EN` | fino, 30 AWG |
+| Chave SS12D00, um pino da ponta | XL63070, `GND` | fino, 30 AWG |
 
 - **Nunca ligue `B-` ao GND do aparelho.** O GND comum é o `OUT-`. Unir os dois anula a proteção do carregador.
 - **Nunca ligue a bateria direto na ESP32.** Ela chega a 4,2 V, e o pino `3V3` recebe 3,3 V.
-- **Chave:** ela liga e desliga o regulador pelo `EN`, que não pode ficar solto. A ligação exata depende da placa comprada. Em algumas, o `EN` já vem unido ao `VIN`, e levá-lo ao GND causaria um curto. Não solde a chave antes de conferir isso.
+- **Chave:** com o `EN` no GND, o aparelho desliga. Com o `EN` aberto, ele liga. O outro pino da ponta da chave fica sem fio. Isso vem de um site de terceiros, então faça antes o teste do `EN` abaixo.
 - **USB da ESP32:** serve só para gravar o programa. Desligue a chave antes de conectar, porque a placa aceita uma única fonte por vez.
 - **Uso durante a carga:** a troca automática entre USB e bateria ainda não tem esquema. Não monte essa parte.
 
+### Escolha dos 3,3 V na XL63070
+
+A placa tem três pares de pontos de solda, `9V`, `5V` e `3V3`, e o par unido define a saída. **Na foto do anúncio, o par unido parece ser o de 5V, e 5 V no pino `3V3` pode queimar a ESP32 e a tela.**
+
+- Compre a versão de 3,3 V.
+- Só o par `3V3` pode estar unido. Se outro estiver, retire a solda dele e una o `3V3`.
+- Não ligue a placa sem nenhum par unido, porque a tensão de saída fica indefinida.
+- Não mexa em `PS` nem em `ADJ`.
+
+### Teste do `EN` antes de soldar a chave
+
+1. Com a XL63070 sem nenhuma energia, meça a resistência entre `EN` e `VIN`. Se for quase zero, não ligue a chave: levar o `EN` ao GND causaria um curto.
+2. Com a placa alimentada e a saída sem nada ligado, `VOUT` deve medir 3,3 V com o `EN` aberto.
+3. Encoste o `EN` no GND por um resistor de 1 kΩ. `VOUT` deve cair para perto de zero.
+
+Se algum resultado for diferente, não solde a chave e mande as medidas.
+
 ### Resistor do carregador
 
-Troque o resistor RPROG de 1,2 kΩ por 4 kΩ (ou 4,02 kΩ) **antes** de ligar a bateria. A carga cai de 1 A para cerca de 300 mA. A bateria planejada, de 650 mAh, aceita até 325 mA.
+Nas imagens, ele parece ser o `R3`. Confirme antes de tirar: o resistor certo tem a marca `122` e mede cerca de 1,2 kΩ.
+
+Troque esse resistor de 1,2 kΩ por 4 kΩ (ou 4,02 kΩ) **antes** de ligar a bateria. A carga cai de 1 A para cerca de 300 mA. A bateria planejada, de 650 mAh, aceita até 325 mA.
 
 ## Pinos que recebem mais de um fio
 
@@ -114,7 +137,9 @@ Deixe a bateria por último. As medições são com o multímetro. Mantenha os f
 - [ ] Sem energia: cada fio da tela, dos botões e da buzina chega ao pino da tabela e não encosta no vizinho.
 - [ ] Só com o USB da ESP32, antes de soldar a energia: a tela acende, os quatro botões respondem e a buzina apita.
 - [ ] Resistor do carregador trocado e medido: cerca de 4 kΩ.
-- [ ] Carregador e placa de energia soldados, ainda sem bateria e sem o fio do 3V3. Com o USB-C do carregador e a chave ligados, `VOUT` mede 3,3 V.
+- [ ] XL63070 com só o par `3V3` unido.
+- [ ] Teste do `EN` feito, com os três resultados esperados.
+- [ ] Carregador, placa de energia e chave soldados, ainda sem bateria e sem o fio do 3V3. Com o USB-C do carregador e a chave ligados, `VOUT` mede 3,3 V. Com qualquer outro valor, pare aqui.
 - [ ] Tudo desligado: `VOUT` soldado ao 3V3 da ESP32 e soldas isoladas com Kapton.
 - [ ] Polaridade da bateria medida. A cor dos fios pode vir trocada.
 - [ ] Chave desligada e USB fora: bateria soldada, um fio por vez, com o primeiro isolado antes do segundo.
@@ -126,7 +151,8 @@ Peça a alguém com experiência em baterias de lítio para conferir a parte de 
 | Dúvida | Por que importa |
 | --- | --- |
 | Se o GND ao lado do 5V é mesmo GND | Só por segurança: o guia não usa esse pino. Com a placa sem energia, meça a continuidade entre ele e outro GND. |
-| Como é o `EN` da placa TPS63020 comprada | Define a ligação da chave. |
+| Se as placas de energia que chegarem são iguais às dos anúncios | Os nomes, o par de 3,3 V e o `R3` foram lidos de imagens. Fotos das placas reais confirmam. |
+| Como o `EN` da XL63070 se comporta | Define se a chave pode ser ligada como na tabela. O teste do `EN` responde. |
 
 ## Fontes
 
@@ -135,6 +161,7 @@ Peça a alguém com experiência em baterias de lítio para conferir a parte de 
 - Nomes e posições dos pinos: fotos das placas, dos dois lados da ESP32, enviadas pelo Jeff em 28/12/2026.
 - Pino CMD ao lado do 5V: [ficha da NodeMCU-32S](https://www.espboards.dev/esp32/nodemcu-32s/) e [relato de placa que não iniciou](https://wjwickham.com/posts/CMD-and-GND-on-ESP32-Boards).
 - Uma única fonte de energia por vez: [guia da ESP32-DevKitC, Espressif](https://documentation.espressif.com/esp-dev-kits/en/latest/esp32/esp32-devkitc/user_guide.html).
-- `EN` não pode ficar solto: [ficha do TPS63020, Texas Instruments](https://ti.com/document-viewer/TPS63021/datasheet/pin-configuration-and-functions-slvs9162933).
+- Nomes dos módulos de energia: imagens dos anúncios enviadas pelo Jeff em 28/12/2026.
+- `EN` da XL63070: [página do módulo na Schematik](https://www.schematik.io/parts/xl63070-tps63070-buck-boost-converter-module-2-16-v-in-3-3-v), que não é do fabricante, e [ficha do chip TPS63070](https://www.electrokit.com/upload/product/41016/41016363/tps63070.pdf), que confirma que nível baixo desliga.
 - Terminais e resistor do carregador: [guia do TP4056, Envistia](https://envistiamall.com/blogs/learn/tp4056-dw01a-5v-1a-18650-lithium-battery-dual-charger-module-with-protection-user-guide).
 - Peças de energia, lado da solda e folgas: projeto da carcaça, de 28/12/2026.

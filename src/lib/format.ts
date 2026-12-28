@@ -15,3 +15,10 @@ export function formatDate(value: string) {
     timeZone: TIME_ZONE,
   }).format(new Date(value));
 }
+
+export function formatMoney(cents: number) {
+  return new Intl.NumberFormat("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+  }).format(cents / 100);
+}

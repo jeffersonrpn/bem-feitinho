@@ -1,0 +1,481 @@
+// Testes da lógica do assistente no computador. Cada caso diz quais UC e RN cobre
+#include "simulado/Arduino.h"
+#include "site.h"
+#include "../../sincronia.h"
+
+int falhas = 0, conferidas = 0;
+const char* casoAtual = "";
+#define CONFERE(c) \
+  do { \
+    conferidas++; \
+    if (!(c)) { falhas++; printf("  FALHOU %s:%d: %s\n    em: %s\n", __FILE__, __LINE__, #c, casoAtual); } \
+  } while (0)
+
+// ---------- Apoio ----------
+const std::string MANTA = "aaaaaaaa-0000-4000-8000-000000000001", GORRO = "bbbbbbbb-0000-4000-8000-000000000002";
+
+void ligar() {  // o que setup() faz, com a RAM zerada
+  for (int i = 0; i < PROJ_MAX; i++) projetos[i] = Projeto();
+  sincPedido = PED_NENHUM;
+  sincItem = sincCodigo = "";
+  recuoEnvio = recuoLista = Recuo();
+  sincPareamento = PAREAR_NADA;
+  apiEstado = API_LIVRE;
+  tarefa = nullptr;
+  trabIniciar();
+  sincIniciar();
+}
+void loopUmaVez() { trabManter(); sincManter(); }
+void anda(long s) { while (s-- > 0) { agoraMs += 1000; loopUmaVez(); } }
+void assentar() {  // roda até não haver mais pedidos
+  for (int i = 0; i < 500; i++) {
+    loopUmaVez();
+    if (!rodarTarefa() && apiEstado == API_LIVRE) return;
+  }
+  CONFERE(!"os pedidos não terminam");
+}
+void parte(long s) { trabAlternar(); anda(s); CONFERE(trabGuardar()); }
+void novo(bool pareado = true, bool rede = true) {
+  nvs = Nvs();
+  site = Site();
+  WiFi.ligado = rede;
+  agoraUnix = 1798425600;
+  if (pareado) nvs.dados["site"]["token"] = site.token;
+  site.projetos = {{MANTA, "Manta azul"}, {GORRO, "Gorro"}};
+  site.partes.push_back({"cccccccc-0000-4000-8000-000000000003", 100, 0, MANTA});
+  ligar();
+}
+unsigned long naFila() { return filaSegundosTodos(); }
+long noSite() { long t = 0; for (auto& p : site.partes) t += p.segundos; return t; }
+
+std::vector<std::pair<const char*, void (*)()>> casos;
+struct Registro { Registro(const char* n, void (*f)()) { casos.push_back({n, f}); } };
+#define JUNTA2(a, b) a##b
+#define JUNTA(a, b) JUNTA2(a, b)
+#define CASO(nome) \
+  static void JUNTA(caso, __LINE__)(); \
+  static Registro JUNTA(reg, __LINE__)(nome, JUNTA(caso, __LINE__)); \
+  static void JUNTA(caso, __LINE__)()
+
+// ---------- Projetos ----------
+CASO("UC-07 UC-15: lista na ordem do site, com o último usado já selecionado") {
+  novo();
+  assentar();
+  CONFERE(projQuantos() == 2 && projNome(0) == "Manta azul" && projNome(1) == "Gorro");
+  CONFERE(projId(1) == String(GORRO) && projAtual() == -1);
+  CONFERE(trabEscolher(1) && projAtual() == 1 && trabNome() == "Gorro");
+  ligar();
+  CONFERE(projAtual() == 1 && trabNome() == "Gorro");
+}
+CASO("UC-04 UC-05: renomear, concluir e reabrir no site chegam ao aparelho") {
+  novo();
+  assentar();
+  site.projetos[0].nome = "Manta verde";
+  site.projetos[1].concluido = true;
+  CONFERE(projNome(0) == "Manta azul");
+  sincAbrirApp();
+  assentar();
+  CONFERE(projQuantos() == 1 && projNome(0) == "Manta verde");
+  site.projetos[1].concluido = false;
+  sincAbrirApp();
+  assentar();
+  CONFERE(projQuantos() == 2);
+}
+CASO("RN-07 RN-08: nome de 30 letras é cortado em 19") {
+  novo();
+  site.projetos[0].nome = "Manta de bebe com franjas 2026";
+  assentar();
+  CONFERE(projNome(0) == "Manta de bebe com f");
+}
+CASO("UC-12 RN-02: \"Sem projeto\" funciona antes de parear") {
+  novo(false);
+  CONFERE(projQuantos() == 0 && projAtual() == -1 && trabNome() == "Sem projeto");
+  parte(30);
+  assentar();
+  CONFERE(naFila() == 30 && trabTotal() == 30 && site.pedidos.empty());
+  sincParear("0109");
+  assentar();
+  CONFERE(sincResultado() == PAREAR_OK && naFila() == 0 && noSite() == 130);
+  CONFERE(site.contar("projeto\":") == 0 && projQuantos() == 2);
+}
+
+// ---------- Cronômetro ----------
+CASO("UC-08: OK inicia, pausa e continua") {
+  novo();
+  CONFERE(trabEstado() == PARADO);
+  trabAlternar(); anda(10);
+  CONFERE(trabEstado() == RODANDO && trabSegundos() == 10);
+  trabAlternar(); anda(50);
+  CONFERE(trabEstado() == PAUSADO && trabSegundos() == 10);
+  trabAlternar(); anda(5);
+  CONFERE(trabEstado() == RODANDO && trabSegundos() == 15);
+}
+CASO("UC-09 UC-10 RN-03: guardar envia com projeto e fim, e o total não conta nada duas vezes") {
+  novo();
+  assentar();
+  trabEscolher(0);
+  CONFERE(trabTotal() == 100);
+  trabAlternar(); anda(40);
+  CONFERE(trabSegundos() == 40 && trabTotal() == 140 && projSegundos(0) == 140 && projSegundos(1) == 0);
+  CONFERE(trabGuardar() && trabEstado() == PARADO && trabTotal() == 140);
+  loopUmaVez();  // o pedido saiu, mas a resposta não chegou
+  CONFERE(sincEnviando() && trabTotal() == 140);
+  assentar();
+  CONFERE(naFila() == 0 && trabTotal() == 140 && site.total(MANTA) == 140);
+  CONFERE(site.partes.back().projeto == MANTA && site.partes.back().fim == 1798425600);
+}
+CASO("UC-09: sem o relógio acertado, a parte vai sem fim") {
+  novo();
+  agoraUnix = 5;
+  parte(20);
+  assentar();
+  CONFERE(site.partes.back().segundos == 20 && site.contar("\"fim\"") == 0);
+}
+CASO("UC-11 RN-01: trocar guarda a parte no projeto anterior, e o novo espera OK") {
+  novo();
+  assentar();
+  trabEscolher(0);
+  trabAlternar(); anda(30);
+  CONFERE(trabEscolher(0) && trabEstado() == RODANDO && trabSegundos() == 30);  // o mesmo: não mexe
+  CONFERE(trabEscolher(1) && trabEstado() == PARADO && trabSegundos() == 0);
+  assentar();
+  CONFERE(site.total(MANTA) == 130 && site.total(GORRO) == 0);
+}
+CASO("UC-13: descartar só com o tempo pausado, e o total volta ao anterior") {
+  novo();
+  assentar();
+  trabEscolher(0);
+  trabAlternar(); anda(25);
+  CONFERE(!trabDescartar() && trabTotal() == 125);
+  trabAlternar();
+  CONFERE(trabDescartar() && trabEstado() == PARADO && trabTotal() == 100);
+  assentar();
+  CONFERE(noSite() == 100);
+}
+CASO("RN-05: a parte para em 24 horas, e uma de 0 segundo não é enviada") {
+  novo(true, false);
+  trabAlternar();
+  CONFERE(trabGuardar() && filaQuantas() == 0);
+  trabAlternar();
+  for (int i = 0; i < 26 * 60; i++) { trabTocou(); anda(60); }
+  CONFERE(trabEstado() == PAUSADO && trabSegundos() == 86400);
+  trabAlternar();
+  CONFERE(trabEstado() == PAUSADO && trabAviso()[0]);
+  CONFERE(trabGuardar() && naFila() == 86400);
+}
+CASO("UC-22: pergunta depois de 1 hora sem toque, apita e pausa sem perder tempo") {
+  novo(true, false);
+  trabAlternar();
+  anda(3000);
+  trabTocou();
+  anda(3599);
+  CONFERE(!trabPergunta() && !trabApito());
+  anda(1);
+  CONFERE(trabPergunta() && trabApito() && !trabApito());
+  anda(30);
+  CONFERE(trabApito());
+  trabResponder(true);
+  CONFERE(!trabPergunta() && trabEstado() == RODANDO);
+  anda(3600);
+  CONFERE(trabPergunta());
+  trabResponder(false);
+  CONFERE(!trabPergunta() && trabEstado() == PAUSADO && trabSegundos() == 10230);
+  trabAlternar();
+  anda(4200);
+  CONFERE(!trabPergunta() && !trabApito() && trabEstado() == PAUSADO && trabSegundos() == 14430);
+}
+
+// ---------- Criar e concluir no aparelho ----------
+CASO("UC-24 UC-14: criar sem internet, cronometrar, e o projeto chega antes da parte") {
+  novo(true, false);
+  CONFERE(projNomeNovo() == "Projeto novo 1");
+  trabAlternar(); anda(15);  // aberta em "Sem projeto"
+  CONFERE(projCriar() && projAtual() == 0 && trabNome() == "Projeto novo 1" && trabEstado() == PARADO);
+  CONFERE(projNomeNovo() == "Projeto novo 2");
+  parte(60);
+  String id = projId(0);
+  ligar();
+  CONFERE(projAtual() == 0 && trabTotal() == 60 && projId(0) == id);
+  WiFi.ligado = true;
+  assentar();
+  CONFERE(site.pedidos[0].rfind("POST /api/dispositivo/projetos ", 0) == 0);
+  CONFERE(site.total(id.v) == 60 && noSite() == 175 && projAtual() == 0 && trabTotal() == 60);
+  CONFERE(projQuantos() == 3);
+}
+CASO("UC-24: a resposta da criação se perde, e nada é repetido") {
+  novo();
+  assentar();
+  site.modo = "perde";
+  projCriar();
+  parte(10);
+  assentar();
+  CONFERE(site.projetos.size() == 3 && noSite() == 100 && sincFalhou());
+  site.achar(projId(0).v)->nome = "Cachecol";  // a pessoa já editou o nome no site
+  site.modo = "ok";
+  sincAgora();
+  assentar();
+  CONFERE(site.projetos.size() == 3 && noSite() == 110 && projNome(0) == "Cachecol" && trabTotal() == 10);
+}
+CASO("UC-23: concluir guarda a parte aberta, sai da lista na hora e chega ao site por último") {
+  novo();
+  assentar();
+  trabEscolher(0);
+  trabAlternar(); anda(20);
+  site.pedidos.clear();
+  CONFERE(projConcluir() && projQuantos() == 1 && projAtual() == -1 && trabEstado() == PARADO);
+  assentar();
+  CONFERE(site.achar(MANTA)->concluido && site.total(MANTA) == 120);
+  CONFERE(site.pedidos[0].find("/sessoes") != std::string::npos);
+  CONFERE(site.pedidos[1].find("/concluir") != std::string::npos);
+  CONFERE(projQuantos() == 1 && projTotal == 1 && !projConcluir());
+}
+CASO("UC-23: concluir sem internet sobrevive a desligar, e projeto já excluído no site não trava") {
+  novo();
+  assentar();
+  WiFi.ligado = false;
+  trabEscolher(0);
+  CONFERE(projConcluir());
+  ligar();
+  CONFERE(projQuantos() == 1);
+  site.projetos.erase(site.projetos.begin());
+  WiFi.ligado = true;
+  assentar();
+  CONFERE(projTotal == 1 && !trabPendente());
+}
+
+// ---------- Sem internet, falhas e energia ----------
+CASO("UC-14 RN-04: 40 partes e 30 projetos cabem na memória; a 41ª é recusada sem perder nada") {
+  novo(true, false);
+  for (int i = 0; i < PROJ_MAX; i++) CONFERE(projCriar());
+  CONFERE(!projCriar() && trabAviso()[0]);
+  for (int i = 0; i < FILA_MAX; i++) parte(86400 / 1440);
+  CONFERE(filaQuantas() == 40 && naFila() == 2400);
+  trabAlternar(); anda(7);
+  int antes = projAtual();
+  CONFERE(!trabGuardar() && trabEstado() == RODANDO && trabSegundos() == 7);
+  CONFERE(!trabEscolher(5) && projAtual() == antes && trabEstado() == RODANDO);
+  CONFERE(!projConcluir() && projQuantos() == 30);
+  ligar();
+  CONFERE(filaQuantas() == 40 && projQuantos() == 30);
+  WiFi.ligado = true;
+  assentar();
+  CONFERE(noSite() == 2500 && filaQuantas() == 0 && trabGuardar());
+  printf("  memória: %d de %d entradas\n", nvs.maximo, Nvs::LIMITE);
+}
+CASO("UC-14: sem internet, a última lista recebida continua valendo") {
+  novo();
+  assentar();
+  WiFi.ligado = false;
+  ligar();
+  assentar();
+  CONFERE(projQuantos() == 2 && projSegundos(0) == 100);
+}
+CASO("UC-15 RN-04: falhas do site não apagam nada, e a espera cresce") {
+  for (const char* modo : {"500", "html", "semrede", "lixo"}) {
+    novo();
+    assentar();
+    trabEscolher(0);
+    site.modo = modo;
+    parte(10);
+    assentar();
+    CONFERE(filaQuantas() == 1 && sincFalhou() && projQuantos() == 2 && trabTotal() == 110);
+    int n = site.pedidos.size();
+    anda(29); assentar();
+    CONFERE((int)site.pedidos.size() == n);
+    anda(2); assentar();
+    CONFERE((int)site.pedidos.size() == n + 1);
+    site.modo = "ok";
+    anda(59); assentar();
+    CONFERE((int)site.pedidos.size() == n + 1);
+    anda(2); assentar();
+    CONFERE(filaQuantas() == 0 && site.total(MANTA) == 110 && trabTotal() == 110);
+  }
+}
+CASO("UC-15: lista ilegível ou com falha mantém a guardada") {
+  for (const char* modo : {"500", "html", "semrede", "lixo"}) {
+    novo();
+    assentar();
+    site.modo = modo;
+    sincAbrirApp();
+    assentar();
+    CONFERE(projQuantos() == 2 && projNome(0) == "Manta azul");
+  }
+}
+CASO("UC-15: uma lista pedida antes de guardar uma parte é descartada") {
+  novo();
+  assentar();
+  trabEscolher(0);
+  trabAlternar(); anda(10);
+  sincAbrirApp();
+  loopUmaVez();
+  CONFERE(sincPedido == PED_LISTA);
+  rodarTarefa();      // a resposta chegou...
+  trabGuardar();      // ...mas a parte entrou na fila antes de ela ser lida
+  site.projetos.erase(site.projetos.begin() + 1);
+  loopUmaVez();
+  CONFERE(projQuantos() == 2 && trabTotal() == 110);
+  assentar();
+  CONFERE(projQuantos() == 1 && trabTotal() == 110);
+  // O mesmo com um projeto criado no meio do pedido: ele não pode sumir
+  sincAbrirApp();
+  loopUmaVez();
+  rodarTarefa();
+  projCriar();
+  loopUmaVez();
+  CONFERE(projQuantos() == 2 && trabNome() == "Projeto novo 1");
+}
+CASO("RN-03: resposta perdida e outra parte guardada não contam o tempo duas vezes") {
+  novo();
+  assentar();
+  trabEscolher(0);
+  WiFi.ligado = false;
+  parte(1);
+  parte(20);
+  WiFi.ligado = true;
+  loopUmaVez(); rodarTarefa(); loopUmaVez();  // a primeira foi; o lugar 0 da fila ficou livre
+  site.modo = "perde";
+  assentar();                                 // a segunda foi gravada, mas a resposta se perdeu
+  CONFERE(site.total(MANTA) == 121 && filaQuantas() == 1);
+  parte(300);                                 // ocupa o lugar 0
+  site.modo = "ok";
+  sincAgora();
+  for (int i = 0; i < 20; i++) {
+    loopUmaVez();
+    CONFERE(trabTotal() == 421);
+    rodarTarefa();
+  }
+  CONFERE(site.total(MANTA) == 421 && filaQuantas() == 0);
+}
+CASO("RN-04: projeto concluído ou excluído no site com a parte aberta no aparelho") {
+  for (bool excluir : {false, true}) {
+    novo();
+    assentar();
+    trabEscolher(0);
+    trabAlternar(); anda(12); trabAlternar();
+    if (excluir) site.projetos.erase(site.projetos.begin());
+    else site.projetos[0].concluido = true;
+    sincAbrirApp();
+    assentar();
+    CONFERE(projQuantos() == 1 && projAtual() == -1 && trabNome() == "Manta azul" && trabEstado() == PAUSADO);
+    ligar();
+    CONFERE(trabNome() == "Manta azul");
+    CONFERE(trabGuardar() && trabNome() == "Sem projeto");
+    assentar();
+    CONFERE(noSite() == 112 && site.partes.back().projeto == (excluir ? "" : MANTA) && projTotal == 1);
+  }
+}
+CASO("Contrato: parte recusada com 400 sai da fila e fica guardada para investigar") {
+  novo();
+  assentar();
+  site.modo = "400";
+  parte(9);
+  assentar();
+  CONFERE(filaQuantas() == 0 && nvs.dados["site"]["recusada"].find(",9,") != std::string::npos);
+}
+CASO("Contrato: pareamento desfeito mantém filas e lista; parear de novo envia tudo") {
+  novo();
+  assentar();
+  site.token = std::string(43, 'N');
+  trabEscolher(1);
+  parte(9);
+  assentar();
+  CONFERE(!sincPareado() && sincResultado() == PAREAR_DESFEITO && filaQuantas() == 1 && projQuantos() == 2);
+  sincParear("9999");
+  assentar();
+  CONFERE(sincResultado() == PAREAR_CODIGO_INVALIDO);
+  WiFi.ligado = false;
+  sincParear("0109");
+  assentar();
+  CONFERE(sincResultado() == PAREAR_SEM_WIFI);
+  WiFi.ligado = true;
+  sincParear("0109");
+  assentar();
+  CONFERE(sincResultado() == PAREAR_OK && site.total(GORRO) == 9);
+}
+CASO("Atualização: fila e parte aberta da versão 0.6.2 continuam valendo") {
+  for (int corte = -1; corte < 60; corte++) {
+    novo(true, false);
+    nvs = Nvs();
+    auto& c = nvs.dados["cronometro"];
+    for (int i = 0; i < 40; i++) {
+      char l[80];
+      snprintf(l, sizeof(l), "dddddddd-0000-4000-8000-0000000000%02d,%d%s\n", i, 100 + i, i % 2 ? ",1798400000" : "");
+      c["fila"] += l;
+    }
+    c["id"] = "eeeeeeee-0000-4000-8000-000000000001";
+    c["ms"] = "65000";
+    nvs.dados["site"]["token"] = site.token;
+    nvs.cortarEm = corte;  // falta energia em cada ponto da migração
+    try { ligar(); } catch (Queda&) { nvs.cortarEm = -1; ligar(); }
+    CONFERE(filaQuantas() == 40 && naFila() == 4780 && !nvs.dados["cronometro"].count("fila"));
+    CONFERE(trabEstado() == PAUSADO && trabSegundos() == 65 && trabNome() == "Sem projeto");
+  }
+  nvs.cortarEm = -1;
+  WiFi.ligado = true;
+  assentar();
+  CONFERE(noSite() == 4880 && filaQuantas() == 0);
+}
+CASO("UC-16: falta de energia com o tempo correndo perde no máximo 1 minuto, no mesmo projeto") {
+  novo(true, false);
+  projCriar();
+  trabAlternar(); anda(605);
+  ligar();
+  CONFERE(trabEstado() == PAUSADO && trabSegundos() >= 545 && trabNome() == "Projeto novo 1");
+}
+CASO("UC-16 RN-04: energia caindo em qualquer gravação não perde nem repete tempo ou projeto") {
+  struct { const char* nome; void (*acao)(); } acoes[] = {
+    {"guardar", [] { trabGuardar(); }},
+    {"trocar", [] { trabEscolher(1); }},
+    {"criar", [] { projCriar(); }},
+    {"concluir", [] { projConcluir(); }},
+    {"enviar", [] { trabGuardar(); WiFi.ligado = true; assentar(); }},
+  };
+  for (auto& a : acoes) {
+    int cortes = 0;
+    for (int corte = 0; corte < 200; corte++, cortes++) {
+      novo();
+      assentar();
+      WiFi.ligado = false;
+      projCriar();
+      parte(50);
+      trabAlternar(); anda(30); trabAlternar();
+      nvs.cortarEm = corte;
+      bool caiu = false;
+      try { a.acao(); } catch (Queda&) { caiu = true; }
+      nvs.cortarEm = -1;
+      if (!caiu) break;
+      ligar();
+      // Manta e Gorro voltam pela lista do site; o criado aqui não pode sumir
+      WiFi.ligado = true;
+      assentar();
+      trabGuardar();
+      assentar();
+      bool certo = noSite() == 180 && !trabPendente();
+      for (auto& p : site.partes) if (p.projeto.empty()) certo = false;
+      if (!certo) printf("  %s, corte %d: %ld s no site\n", a.nome, corte, noSite());
+      CONFERE(certo);
+    }
+    CONFERE(cortes > 0);
+  }
+}
+CASO("Memória com defeito: a ação falha com aviso, e o tempo continua") {
+  novo(true, false);
+  trabAlternar(); anda(20);
+  nvs.falhar = true;
+  CONFERE(!trabGuardar() && trabEstado() == RODANDO && trabAviso()[0]);
+  CONFERE(!projCriar() && projQuantos() == 0 && trabEstado() == RODANDO);
+  nvs.falhar = false;
+  trabTocou();
+  CONFERE(!trabAviso()[0] && trabGuardar() && naFila() == 20);
+}
+
+int main() {
+  for (auto& c : casos) {
+    casoAtual = c.first;
+    int antes = falhas;
+    c.second();
+    printf("%s %s\n", falhas == antes ? "ok    " : "FALHOU", c.first);
+  }
+  printf("\n%zu casos, %d verificações, %d falhas\n", casos.size(), conferidas, falhas);
+  return falhas > 0;
+}

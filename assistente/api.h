@@ -100,14 +100,14 @@ struct Json {
     return ok;
   }
 };
-// Lê um campo do objeto da resposta; "" se não existir ou for null
+// Lê um campo do objeto da resposta; "" se não existir, for null ou a resposta vier cortada
 String apiCampo(const char* nome) {
   Json j(apiResposta);
-  String k;
+  String k, r = "";
   j.exige('{');
   while (j.chave(&k)) {
     String v = j.valor();
-    if (k == nome && j.ok) return v == "null" ? String("") : v;
+    if (k == nome && v != "null") r = v;
   }
-  return "";
+  return j.ok ? r : String("");
 }

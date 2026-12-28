@@ -309,6 +309,7 @@ int main() {
   apertar(CONFIRMAR);
   CONFERIR(naTela("OK para iniciar"));
   apertar(CONFIRMAR);
+  sincronizar();  // com um pedido em curso, o processador não desacelera
   unsigned long comeco = relogio;
   andar(600000);
   CONFERIR(!luz() && trabEstado() == RODANDO);

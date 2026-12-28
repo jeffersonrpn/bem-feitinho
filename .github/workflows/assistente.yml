@@ -1,0 +1,47 @@
+name: Assistente
+
+on:
+  pull_request:
+    paths:
+      - "assistente/**"
+      - ".github/workflows/assistente.yml"
+  push:
+    branches: [main]
+    paths:
+      - "assistente/**"
+      - ".github/workflows/assistente.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Testar a lógica no computador
+        run: assistente/testes/rodar.sh
+
+  compilar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ESP32: 3.3.12
+      ARDUINO_BOARD_MANAGER_ADDITIONAL_URLS: https://espressif.github.io/arduino-esp32/package_esp32_index.json
+    steps:
+      - uses: actions/checkout@v7
+      - uses: arduino/setup-arduino-cli@v2
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.arduino15
+            ~/Arduino/libraries
+          key: arduino-esp32-${{ env.ESP32 }}-gfx-2.0.1-st7735-1.12.0
+      - name: Instalar a placa e as bibliotecas
+        run: |
+          arduino-cli core update-index
+          arduino-cli core install esp32:esp32@$ESP32
+          arduino-cli lib install "Adafruit GFX Library@2.0.1" "Adafruit ST7735 and ST7789 Library@1.12.0"
+      - name: Compilar para ESP32 com a partição usada na placa
+        run: arduino-cli compile --fqbn esp32:esp32:esp32:PartitionScheme=min_spiffs assistente

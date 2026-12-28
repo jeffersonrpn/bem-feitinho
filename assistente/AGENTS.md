@@ -14,7 +14,7 @@ Esta pasta é o firmware do assistente pessoal. O resto do repositório é a apl
 
 | Item | Ligação |
 | --- | --- |
-| Placa | ESP32 (o modelo exato não está no código) |
+| Placa | NodeMCU ESP-32S V1.1, 38 pinos |
 | Tela | ST7735 1.44", 128x128: CS 5, DC 16, RES 17, BLK 4, SCL 18, SDA 23 (SPI padrão da placa) |
 | Botões | K1 = 32 (direita), K2 = 33 (confirmar), K3 = 25 (voltar), K4 = 26 (esquerda) |
 | Buzzer | 27 |

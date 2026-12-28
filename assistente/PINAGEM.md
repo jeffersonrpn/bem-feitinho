@@ -2,35 +2,37 @@
 
 A tela, os botões e a buzina usam 11 pinos de sinal da ESP32, já definidos no programa (versão 0.10.0). A parte de energia ainda é um plano, porque as peças não foram compradas.
 
-Os números são os GPIO. Na placa, o GPIO 18 costuma aparecer como `D18`, `IO18` ou `18`. Solde pelo nome impresso, nunca pela posição.
+Os nomes e as posições vêm das fotos das duas placas do Jeff: uma NodeMCU ESP-32S V1.1, de 38 pinos, e o módulo "1.44-128X128 RGB-TFT", de 12 pinos. O número é o GPIO: o 18 aparece como `P18` na placa.
 
 ## Tela e botões
 
+A tabela segue a ordem dos pinos no verso do módulo, da esquerda para a direita, com a fileira de pinos em cima.
+
 | No módulo da tela | Na ESP32 | Para que serve |
 | --- | --- | --- |
-| GND | GND | negativo |
+| K1 | P32 | direita / baixo |
+| K2 | P33 | confirmar (OK) |
+| K3 | P25 | voltar / cancelar |
+| K4 | P26 | esquerda / cima |
+| BLK | P4 | luz da tela, apagada no standby |
+| CS | P5 | seleção da tela |
+| DC | P16 | separa comando de imagem |
+| RES | P17 | reinício da tela |
+| SDA | P23 | dados da imagem |
+| SCL | P18 | relógio dos dados |
 | VCC | 3V3 | alimentação da tela |
-| SCL (ou SCK, CLK) | 18 | relógio dos dados |
-| SDA (ou MOSI, DIN) | 23 | dados da imagem |
-| RES (ou RST) | 17 (pode estar como TX2) | reinício da tela |
-| DC (ou A0, RS) | 16 (pode estar como RX2) | separa comando de imagem |
-| CS | 5 | seleção da tela |
-| BLK (ou BL, LED) | 4 | luz da tela, apagada no standby |
-| K1 | 32 | direita / baixo |
-| K2 | 33 | confirmar (OK) |
-| K3 | 25 | voltar / cancelar |
-| K4 | 26 | esquerda / cima |
+| GND | GND | negativo |
 
-- Apesar dos nomes SCL e SDA, a tela usa SPI, não I2C. Não ligue nos pinos 21 e 22.
+- Apesar dos nomes SCL e SDA, a tela usa SPI, não I2C. Não ligue em P21 e P22.
 - O programa não cita os pinos 18 e 23. Eles são os pinos SPI padrão da placa "ESP32 Dev Module", que a biblioteca da tela usa.
-- Deixe o pino 19 livre. O SPI padrão o reserva para leitura, e esta tela não usa.
+- Deixe P19 livre. O SPI padrão o reserva para leitura, e esta tela não usa.
 - Não segure nenhum botão ao ligar. O programa mede nessa hora a posição de repouso de cada um.
 
 ## Buzina
 
 | Na buzina | Na ESP32 |
 | --- | --- |
-| um terminal (o `+`, se houver marca) | 27 |
+| um terminal (o `+`, se houver marca) | P27 |
 | o outro terminal | GND |
 
 Use a buzina **piezo passiva**, tipo TDK PS1240. Uma passiva magnética, de 16 ou 42 ohms, puxa corrente demais para ficar direto no pino.
@@ -66,34 +68,41 @@ Troque o resistor RPROG de 1,2 kΩ por 4 kΩ (ou 4,02 kΩ) **antes** de ligar a 
 | 3V3 | `VOUT` da placa de energia e `VCC` da tela |
 | GND | `GND` da placa de energia, `GND` da tela e a buzina |
 
-Os pinos GND da ESP32 são ligados entre si, então você pode dividir os fios entre eles.
+Os três GND seguros da ESP32 são ligados entre si, então você pode dividir os fios entre eles. Não use o GND vizinho do 5V, como explica a seção seguinte.
 
-## Onde fica cada pino na ESP32 de 30 pinos
+## Onde fica cada pino na ESP32
 
-Vale para a DevKit V1 de 30 pinos, vista **por cima, com o USB para baixo**. Pelo lado da solda, a esquerda e a direita se invertem. O seu modelo ainda não foi confirmado: em uma placa de 38 pinos, os números são os mesmos e as posições mudam.
+Vista do **verso, onde os nomes estão impressos, com o USB para baixo**. Pelo lado dos componentes, a esquerda e a direita se invertem.
 
 | Esquerda | Usado por | Direita | Usado por |
 | --- | --- | --- | --- |
-| EN | | **D23** | tela, SDA |
-| VP | | D22 | |
-| VN | | TX0 | |
-| D34 | | RX0 | |
-| D35 | | D21 | |
-| **D32** | botão K1 | D19 | deixar livre |
-| **D33** | botão K2 | **D18** | tela, SCL |
-| **D25** | botão K3 | **D5** | tela, CS |
-| **D26** | botão K4 | **TX2** (17) | tela, RES |
-| **D27** | buzina | **RX2** (16) | tela, DC |
-| D14 | | **D4** | tela, BLK |
-| D12 | | D2 | |
-| D13 | | D15 | |
-| **GND** | negativo | **GND** | negativo |
-| VIN | não usar | **3V3** | energia e VCC da tela |
+| **GND** | negativo | **3V3** | energia e VCC da tela |
+| **P23** | tela, SDA | EN | |
+| P22 | | SVP | |
+| TX | | SVN | |
+| RX | | P34 | |
+| P21 | | P35 | |
+| **GND** | negativo | **P32** | botão K1 |
+| P19 | deixar livre | **P33** | botão K2 |
+| **P18** | tela, SCL | **P25** | botão K3 |
+| **P5** | tela, CS | **P26** | botão K4 |
+| **P17** | tela, RES | **P27** | buzina |
+| **P16** | tela, DC | P14 | |
+| **P4** | tela, BLK | P12 | |
+| P0 | | **GND** | negativo |
+| P2 | | P13 | |
+| P15 | | SD2 | não usar |
+| SD1 | não usar | SD3 | não usar |
+| SD0 | não usar | GND ao lado do 5V | **não usar** |
+| CLK | não usar | 5V | não usar |
+
+**Cuidado com o GND ao lado do 5V.** Em placas de 38 pinos como esta, essa posição costuma ser o CMD, um pino da memória interna, mesmo com GND impresso. Ligado ao negativo, ele pode impedir a placa de iniciar.
 
 ## Ordem da solda e conferência
 
 Deixe a bateria por último. As medições são com o multímetro.
 
+- [ ] Sem energia: os três GND que você vai usar têm continuidade entre si.
 - [ ] Sem energia: não há continuidade entre 3V3 e GND.
 - [ ] Sem energia: cada fio da tela, dos botões e da buzina chega ao pino da tabela e não encosta no vizinho.
 - [ ] Só com o USB da ESP32, antes de soldar a energia: a tela acende, os quatro botões respondem e a buzina apita.
@@ -109,16 +118,16 @@ Peça a alguém com experiência em baterias de lítio para conferir a parte de 
 
 | Dúvida | Por que importa |
 | --- | --- |
-| Quantos pinos a ESP32 tem | A carcaça supõe 30 pinos, e o programa não diz o modelo. |
-| Quantos pinos o módulo da tela tem, e em que ordem | A tabela acima pede 12 ligações, mas o desenho 3D tem só 10 pinos, na lateral esquerda. A posição também é suposta. |
-| Qual botão físico é K1, K2, K3 e K4 | A carcaça supõe, da esquerda para a direita: menos, voltar, OK e mais. Isso equivale a K4, K3, K2 e K1. |
+| Se o GND ao lado do 5V é mesmo GND | Só por segurança: o guia não usa esse pino. Com a placa sem energia, meça a continuidade entre ele e outro GND. |
 | Como é o `EN` da placa TPS63020 comprada | Define a ligação da chave. |
+| Como a carcaça recebe estas placas | Ela foi desenhada para uma ESP32 de 30 pinos com furos, sem barra de pinos. A sua tem 38 pinos, barras já soldadas e nenhum furo de fixação visível na foto. |
 
 ## Fontes
 
 - Sinais: `ui.h` (tela), `botoes.h` (botões) e `assistente.ino` (buzina).
 - Pinos 18, 19 e 23: [definição da placa no pacote ESP32 3.3.12](https://github.com/espressif/arduino-esp32/blob/3.3.12/variants/esp32/pins_arduino.h).
-- Posições na placa de 30 pinos: [Blind Arduino Project](https://sites.google.com/view/blind-arduino-project/resources/links-resources/esp32).
+- Nomes e posições dos pinos: fotos das placas enviadas pelo Jeff em 28/12/2026.
+- Pino CMD ao lado do 5V: [ficha da NodeMCU-32S](https://www.espboards.dev/esp32/nodemcu-32s/) e [relato de placa que não iniciou](https://wjwickham.com/posts/CMD-and-GND-on-ESP32-Boards).
 - Uma única fonte de energia por vez: [guia da ESP32-DevKitC, Espressif](https://documentation.espressif.com/esp-dev-kits/en/latest/esp32/esp32-devkitc/user_guide.html).
 - `EN` não pode ficar solto: [ficha do TPS63020, Texas Instruments](https://ti.com/document-viewer/TPS63021/datasheet/pin-configuration-and-functions-slvs9162933).
 - Terminais e resistor do carregador: [guia do TP4056, Envistia](https://envistiamall.com/blogs/learn/tp4056-dw01a-5v-1a-18650-lithium-battery-dual-charger-module-with-protection-user-guide).

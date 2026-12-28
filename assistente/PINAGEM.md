@@ -75,29 +75,33 @@ Os três GND seguros da ESP32 são ligados entre si, então você pode dividir o
 
 **Vista pelo lado do chip, com o USB para baixo.** É por esse lado que você solda, porque na carcaça a ponta dos pinos fica dentro de canaletas no fundo. Não corte os pinos da ESP32.
 
-A tabela foi espelhada a partir da foto do verso, onde os nomes estão impressos. No verso, a esquerda e a direita se invertem. Antes de soldar cada fio, confira o nome do pino no verso.
+Esse lado não tem os nomes dos pinos. Conte a partir da antena, que fica em cima: o número é o mesmo dos dois lados da placa. Para conferir a contagem, o pino 16 é o único com solda quadrada em cada fileira, e o botão EN fica à esquerda do USB.
 
-| Esquerda | Usado por | Direita | Usado por |
-| --- | --- | --- | --- |
-| **3V3** | energia e VCC da tela | **GND** | negativo |
-| EN | | **P23** | tela, SDA |
-| SVP | | P22 | |
-| SVN | | TX | |
-| P34 | | RX | |
-| P35 | | P21 | |
-| **P32** | botão K1 | **GND** | negativo |
-| **P33** | botão K2 | P19 | deixar livre |
-| **P25** | botão K3 | **P18** | tela, SCL |
-| **P26** | botão K4 | **P5** | tela, CS |
-| **P27** | buzina | **P17** | tela, RES |
-| P14 | | **P16** | tela, DC |
-| P12 | | **P4** | tela, BLK |
-| **GND** | negativo | P0 | |
-| P13 | | P2 | |
-| SD2 | não usar | P15 | |
-| SD3 | não usar | SD1 | não usar |
-| GND ao lado do 5V | **não usar** | SD0 | não usar |
-| 5V | não usar | CLK | não usar |
+Os nomes estão impressos no verso, onde a esquerda e a direita se invertem. Confira cada um antes de soldar.
+
+![Foto da ESP32 pelo lado do chip, com os pinos numerados](arte/pinagem-esp32.jpg)
+
+| Nº | Esquerda | Usado por | Direita | Usado por |
+| --- | --- | --- | --- | --- |
+| 1 | **3V3** | energia e VCC da tela | **GND** | negativo |
+| 2 | EN | | **P23** | tela, SDA |
+| 3 | SVP | | P22 | |
+| 4 | SVN | | TX | |
+| 5 | P34 | | RX | |
+| 6 | P35 | | P21 | |
+| 7 | **P32** | botão K1 | **GND** | negativo |
+| 8 | **P33** | botão K2 | P19 | deixar livre |
+| 9 | **P25** | botão K3 | **P18** | tela, SCL |
+| 10 | **P26** | botão K4 | **P5** | tela, CS |
+| 11 | **P27** | buzina | **P17** | tela, RES |
+| 12 | P14 | | **P16** | tela, DC |
+| 13 | P12 | | **P4** | tela, BLK |
+| 14 | **GND** | negativo | P0 | |
+| 15 | P13 | | P2 | |
+| 16 | SD2 | não usar | P15 | |
+| 17 | SD3 | não usar | SD1 | não usar |
+| 18 | GND ao lado do 5V | **não usar** | SD0 | não usar |
+| 19 | 5V | não usar | CLK | não usar |
 
 **Cuidado com o GND ao lado do 5V.** Em placas de 38 pinos como esta, essa posição costuma ser o CMD, um pino da memória interna, mesmo com GND impresso. Ligado ao negativo, ele pode impedir a placa de iniciar.
 
@@ -123,13 +127,12 @@ Peça a alguém com experiência em baterias de lítio para conferir a parte de 
 | --- | --- |
 | Se o GND ao lado do 5V é mesmo GND | Só por segurança: o guia não usa esse pino. Com a placa sem energia, meça a continuidade entre ele e outro GND. |
 | Como é o `EN` da placa TPS63020 comprada | Define a ligação da chave. |
-| Se os nomes do lado do chip batem com a tabela | A vista desse lado foi deduzida da foto do verso. Uma foto do lado do chip confirma. |
 
 ## Fontes
 
 - Sinais: `ui.h` (tela), `botoes.h` (botões) e `assistente.ino` (buzina).
 - Pinos 18, 19 e 23: [definição da placa no pacote ESP32 3.3.12](https://github.com/espressif/arduino-esp32/blob/3.3.12/variants/esp32/pins_arduino.h).
-- Nomes e posições dos pinos: fotos das placas enviadas pelo Jeff em 28/12/2026.
+- Nomes e posições dos pinos: fotos das placas, dos dois lados da ESP32, enviadas pelo Jeff em 28/12/2026.
 - Pino CMD ao lado do 5V: [ficha da NodeMCU-32S](https://www.espboards.dev/esp32/nodemcu-32s/) e [relato de placa que não iniciou](https://wjwickham.com/posts/CMD-and-GND-on-ESP32-Boards).
 - Uma única fonte de energia por vez: [guia da ESP32-DevKitC, Espressif](https://documentation.espressif.com/esp-dev-kits/en/latest/esp32/esp32-devkitc/user_guide.html).
 - `EN` não pode ficar solto: [ficha do TPS63020, Texas Instruments](https://ti.com/document-viewer/TPS63021/datasheet/pin-configuration-and-functions-slvs9162933).

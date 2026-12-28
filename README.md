@@ -101,6 +101,21 @@ need `SUPABASE_SERVICE_ROLE_KEY` and the migrations
 database (15 or newer) and checks the project rules and the access policies.
 It uses the `PG*` variables; never point it at the Supabase project.
 
+### Browser tests
+
+`yarn test:e2e` runs the use cases in a real browser, against the built site
+and a local database. It also compiles the assistant's real logic
+(`assistente/*.h`) and connects it to that site, so a change on either side
+that breaks the contract fails here. It needs:
+
+- a local PostgreSQL 15 or newer, reached through the `PG*` variables. The
+  database `bem_feitinho_e2e` is erased on every run;
+- [PostgREST](https://github.com/PostgREST/postgrest/releases) in the `PATH`,
+  or its location in `POSTGREST`;
+- `g++` with C++20, and `npx playwright install chromium`.
+
+It never connects to the Supabase project set in `.env`.
+
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.

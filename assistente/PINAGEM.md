@@ -26,6 +26,7 @@ A tabela segue a ordem dos pinos no verso do módulo, da esquerda para a direita
 - Apesar dos nomes SCL e SDA, a tela usa SPI, não I2C. Não ligue em P21 e P22.
 - O programa não cita os pinos 18 e 23. Eles são os pinos SPI padrão da placa "ESP32 Dev Module", que a biblioteca da tela usa.
 - Deixe P19 livre. O SPI padrão o reserva para leitura, e esta tela não usa.
+- Corte os 12 pinos do módulo a 2,5 mm do conector plástico, para caberem na carcaça, e solde os fios no que sobrar.
 - Não segure nenhum botão ao ligar. O programa mede nessa hora a posição de repouso de cada um.
 
 ## Buzina
@@ -70,37 +71,39 @@ Troque o resistor RPROG de 1,2 kΩ por 4 kΩ (ou 4,02 kΩ) **antes** de ligar a 
 
 Os três GND seguros da ESP32 são ligados entre si, então você pode dividir os fios entre eles. Não use o GND vizinho do 5V, como explica a seção seguinte.
 
-## Onde fica cada pino na ESP32
+## Onde soldar na ESP32
 
-Vista do **verso, onde os nomes estão impressos, com o USB para baixo**. Pelo lado dos componentes, a esquerda e a direita se invertem.
+**Vista pelo lado do chip, com o USB para baixo.** É por esse lado que você solda, porque na carcaça a ponta dos pinos fica dentro de canaletas no fundo. Não corte os pinos da ESP32.
+
+A tabela foi espelhada a partir da foto do verso, onde os nomes estão impressos. No verso, a esquerda e a direita se invertem. Antes de soldar cada fio, confira o nome do pino no verso.
 
 | Esquerda | Usado por | Direita | Usado por |
 | --- | --- | --- | --- |
-| **GND** | negativo | **3V3** | energia e VCC da tela |
-| **P23** | tela, SDA | EN | |
-| P22 | | SVP | |
-| TX | | SVN | |
-| RX | | P34 | |
-| P21 | | P35 | |
-| **GND** | negativo | **P32** | botão K1 |
-| P19 | deixar livre | **P33** | botão K2 |
-| **P18** | tela, SCL | **P25** | botão K3 |
-| **P5** | tela, CS | **P26** | botão K4 |
-| **P17** | tela, RES | **P27** | buzina |
-| **P16** | tela, DC | P14 | |
-| **P4** | tela, BLK | P12 | |
-| P0 | | **GND** | negativo |
-| P2 | | P13 | |
-| P15 | | SD2 | não usar |
-| SD1 | não usar | SD3 | não usar |
-| SD0 | não usar | GND ao lado do 5V | **não usar** |
-| CLK | não usar | 5V | não usar |
+| **3V3** | energia e VCC da tela | **GND** | negativo |
+| EN | | **P23** | tela, SDA |
+| SVP | | P22 | |
+| SVN | | TX | |
+| P34 | | RX | |
+| P35 | | P21 | |
+| **P32** | botão K1 | **GND** | negativo |
+| **P33** | botão K2 | P19 | deixar livre |
+| **P25** | botão K3 | **P18** | tela, SCL |
+| **P26** | botão K4 | **P5** | tela, CS |
+| **P27** | buzina | **P17** | tela, RES |
+| P14 | | **P16** | tela, DC |
+| P12 | | **P4** | tela, BLK |
+| **GND** | negativo | P0 | |
+| P13 | | P2 | |
+| SD2 | não usar | P15 | |
+| SD3 | não usar | SD1 | não usar |
+| GND ao lado do 5V | **não usar** | SD0 | não usar |
+| 5V | não usar | CLK | não usar |
 
 **Cuidado com o GND ao lado do 5V.** Em placas de 38 pinos como esta, essa posição costuma ser o CMD, um pino da memória interna, mesmo com GND impresso. Ligado ao negativo, ele pode impedir a placa de iniciar.
 
 ## Ordem da solda e conferência
 
-Deixe a bateria por último. As medições são com o multímetro.
+Deixe a bateria por último. As medições são com o multímetro. Mantenha os fios da ESP32 baixos: na carcaça, sobram 7,1 mm entre a tampa de metal do chip e a placa da tela.
 
 - [ ] Sem energia: os três GND que você vai usar têm continuidade entre si.
 - [ ] Sem energia: não há continuidade entre 3V3 e GND.
@@ -120,7 +123,7 @@ Peça a alguém com experiência em baterias de lítio para conferir a parte de 
 | --- | --- |
 | Se o GND ao lado do 5V é mesmo GND | Só por segurança: o guia não usa esse pino. Com a placa sem energia, meça a continuidade entre ele e outro GND. |
 | Como é o `EN` da placa TPS63020 comprada | Define a ligação da chave. |
-| Como a carcaça recebe estas placas | Ela foi desenhada para uma ESP32 de 30 pinos com furos, sem barra de pinos. A sua tem 38 pinos, barras já soldadas e nenhum furo de fixação visível na foto. |
+| Se os nomes do lado do chip batem com a tabela | A vista desse lado foi deduzida da foto do verso. Uma foto do lado do chip confirma. |
 
 ## Fontes
 
@@ -131,4 +134,4 @@ Peça a alguém com experiência em baterias de lítio para conferir a parte de 
 - Uma única fonte de energia por vez: [guia da ESP32-DevKitC, Espressif](https://documentation.espressif.com/esp-dev-kits/en/latest/esp32/esp32-devkitc/user_guide.html).
 - `EN` não pode ficar solto: [ficha do TPS63020, Texas Instruments](https://ti.com/document-viewer/TPS63021/datasheet/pin-configuration-and-functions-slvs9162933).
 - Terminais e resistor do carregador: [guia do TP4056, Envistia](https://envistiamall.com/blogs/learn/tp4056-dw01a-5v-1a-18650-lithium-battery-dual-charger-module-with-protection-user-guide).
-- Peças de energia: projeto da carcaça, de 28/12/2026.
+- Peças de energia, lado da solda e folgas: projeto da carcaça, de 28/12/2026.

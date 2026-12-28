@@ -58,7 +58,7 @@ A pasta e o arquivo `.ino` precisam manter o mesmo nome.
 - Um texto centralizado tem no máximo 20 letras.
 - Um app novo precisa de um ícone 16x16 e de dois quadros do gato em `arte/gerar.py`. O menu comporta quatro apps.
 - Não há barra com os nomes dos botões. Eles fazem o mesmo em toda tela: ESQUERDA/CIMA, VOLTAR/CANCELAR, CONFIRMAR ("OK" nos textos) e DIREITA/BAIXO. Uma função que foge disso, como segurar um botão, precisa de um texto na própria tela.
-- Ajustes e suas listas usam só `lista()`, sem gato nem cenário. As opções, em ordem: Wi-Fi, Sync e Standby.
+- Ajustes e suas listas usam só `lista()`, sem gato nem cenário. As opções, em ordem: Wi-Fi, Sync, Standby e Pergunta.
 
 ### Standby (`standby.h`)
 
@@ -73,6 +73,7 @@ A pasta e o arquivo `.ino` precisam manter o mesmo nome.
 - No cronômetro, OK inicia e pausa, segurar OK guarda, segurar VOLTAR apaga (só pausado), VOLTAR abre a lista e DIREITA pede para concluir o projeto.
 - Se o projeto da parte aberta saiu da lista no site, o app abre direto no cronômetro, para a parte não ficar sem acesso.
 - A pergunta do cronômetro esquecido é desenhada por `perguntaManter()`, no `.ino`, e cobre qualquer app. Com ou sem resposta, termina no cronômetro.
+- A pergunta (amarela) e a pausa feita pelo aparelho (escura) não têm gato nem cenário, para não parecerem trabalho nem a pausa da pessoa, com o gato dormindo. A tela escura fica até a pessoa continuar, guardar ou apagar, mesmo depois de religar.
 - `arte/telas.png` mostra as telas. Atualizar com `testes/telas/fotos/folha.png` quando uma tela mudar.
 
 ## Projetos e cronômetro (`trabalho.h`)
@@ -81,14 +82,15 @@ A pasta e o arquivo `.ino` precisam manter o mesmo nome.
 - As telas chamam as funções de `trabalho.h` e redesenham quando `trabVersao()` muda. Uma ação que devolve `false` não mudou nada, e `trabAviso()` traz o motivo.
 - O tempo é gravado a cada minuto. Se faltar energia, volta pausado e perde no máximo o último minuto.
 - Uma parte pausa sozinha ao chegar em 24 horas, o limite do contrato.
-- Depois de 1 hora sem toque com o tempo correndo, `trabPergunta()` fica verdadeira. Sem resposta em 10 minutos, o tempo pausa e nada é apagado.
+- Depois de 1, 2 ou 3 horas sem toque com o tempo correndo, `trabPergunta()` fica verdadeira. A pessoa escolhe em Ajustes > Pergunta, ou "Nunca"; sem escolha, é 1 hora. Sem resposta em 10 minutos, o tempo pausa e nada é apagado.
+- `trabPausouSozinho()` diz que a pausa foi do aparelho: sem resposta, ou no limite de 24 horas.
 - Total mostrado = total do site + partes na fila + parte atual.
 
 Preferences:
 
 | Espaço | Conteúdo |
 | --- | --- |
-| `cronometro` | `id`, `ms` e `fim` da parte atual; `proj`, o projeto escolhido; `novo`, o contador de nomes |
+| `cronometro` | `id`, `ms` e `fim` da parte atual; `proj`, o projeto escolhido; `novo`, o contador de nomes; `horas`, até perguntar (0 = nunca); `so`, se o aparelho pausou sozinho |
 | `fila` | uma chave por parte (`0` a `39`): `uuid,segundos,fim,projeto` |
 | `projetos` | uma chave por projeto (`0` a `29`): `uuid,segundos,marcas,nome` |
 | `estresse` | uma chave por vez que a placa ligou (`0` a `5`), com os campos de `EstRegistro`; `teste`, se o teste está ligado |

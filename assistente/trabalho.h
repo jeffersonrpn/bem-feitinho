@@ -8,7 +8,9 @@ const int FILA_MAX = 40;                     // partes guardadas (UC-14)
 const int PROJ_MAX = 30;                     // 20 que vêm do site, mais os criados aqui
 const int PROJ_NOME = 19;                    // letras que cabem na lista (RN-08)
 const unsigned long PARTE_LIMITE = 86400;    // segundos por parte (RN-05)
-const unsigned long ESQUECIDO_MS = 3600000;  // sem toque até perguntar (UC-22)
+const int PERGUNTA_N = 4;                    // horas sem toque até perguntar (UC-22)
+const unsigned long PERGUNTA_HORAS[PERGUNTA_N] = {1, 2, 3, 0};  // 0 = nunca
+const char* const PERGUNTA_NOME[PERGUNTA_N] = {"1 hora", "2 horas", "3 horas", "Nunca"};
 const unsigned long RESPOSTA_MS = 600000;    // sem resposta até pausar
 const unsigned long APITO_MS = 30000;        // entre um apito e outro
 
@@ -33,6 +35,8 @@ unsigned long parteMs = 0, parteDesde = 0;
 unsigned long parteFim = 0;  // fim do trabalho em segundos Unix; 0 = relógio sem acerto
 unsigned long toqueEm = 0, perguntaEm = 0, apitoEm = 0;
 bool pergunta = false, apitar = false;
+int perguntaOpcao = 0;       // 1 hora, até a pessoa escolher outra em Ajustes
+bool parteSozinha = false;   // pausada pelo aparelho, e não pela pessoa
 bool trabSemPergunta = false;    // ligado só durante o teste de estresse (estresse.h)
 unsigned long trabSozinho = 0;  // vezes que o tempo pausou por falta de resposta
 const char* avisoTexto = "";
@@ -224,6 +228,16 @@ void partePausar() {
   pergunta = apitar = false;
   versao++;
 }
+// Pausa feita pelo aparelho. Fica gravada, para a tela continuar diferente depois de religar
+void partePausarSozinha() {
+  partePausar();
+  parteSozinha = true;
+  cronPrefs.putULong("so", 1);
+}
+void parteAcompanhada() {
+  if (parteSozinha) cronPrefs.remove("so");
+  parteSozinha = false;
+}
 void parteZerar() {
   parteRodando = pergunta = apitar = false;
   parteMs = parteFim = 0;
@@ -231,6 +245,7 @@ void parteZerar() {
   cronPrefs.remove("id");
   cronPrefs.remove("ms");
   cronPrefs.remove("fim");
+  parteAcompanhada();
   // Sem parte aberta, um projeto que saiu da lista do site deixa de existir aqui
   int j = projIndice(projEscolhido);
   if (j >= 0 && projetos[j].saiu) {
@@ -267,6 +282,9 @@ void trabIniciar() {
   parteMs = cronPrefs.getULong("ms", 0);  // volta pausada (UC-16)
   parteFim = cronPrefs.getULong("fim", 0);
   parteRodando = pergunta = apitar = false;
+  parteSozinha = cronPrefs.getULong("so", 0);
+  perguntaOpcao = 0;
+  for (int i = 0; i < PERGUNTA_N; i++) if (PERGUNTA_HORAS[i] == cronPrefs.getULong("horas", 1)) perguntaOpcao = i;
   avisoTexto = "";
   // Desligou entre guardar a parte e zerar: ela já está na fila
   if (parteId.length() && filaIndice(parteId) >= 0) parteZerar();
@@ -289,6 +307,7 @@ void trabAlternar() {
     parteId = id;
   }
   if (trabSegundos() >= PARTE_LIMITE) { avisar("Limite de 24 horas"); return; }
+  parteAcompanhada();
   parteDesde = toqueEm = millis();
   parteRodando = true;
   versao++;
@@ -367,6 +386,20 @@ bool projConcluir() {
 
 // ---------- Cronômetro esquecido (UC-22) ----------
 bool trabPergunta() { return pergunta; }
+// Verdadeiro se quem pausou foi o aparelho: sem resposta, ou no limite de 24 horas
+bool trabPausouSozinho() { return trabEstado() == PAUSADO && parteSozinha; }
+// Segundos que faltam para pausar, com a pergunta na tela
+unsigned long trabResta() {
+  unsigned long t = millis() - perguntaEm;
+  return t < RESPOSTA_MS ? (RESPOSTA_MS - t + 999) / 1000 : 0;
+}
+// Se não conseguir gravar, devolve false e nada muda
+bool perguntaEscolher(int i) {
+  if (i == perguntaOpcao) return true;
+  if (cronPrefs.putULong("horas", PERGUNTA_HORAS[i]) == 0) return false;
+  perguntaOpcao = i;
+  return true;
+}
 void trabResponder(bool continua) {
   if (!pergunta) return;
   pergunta = apitar = false;
@@ -385,17 +418,17 @@ bool trabApito() {
 void trabManter() {
   if (!parteRodando) return;
   unsigned long t = millis();
-  if (trabSegundos() >= PARTE_LIMITE) { partePausar(); return; }
+  if (trabSegundos() >= PARTE_LIMITE) { partePausarSozinha(); return; }
   if (t - parteDesde >= 60000) parteGravar();
   if (!pergunta) {
-    if (trabSemPergunta || t - toqueEm < ESQUECIDO_MS) return;
+    unsigned long horas = PERGUNTA_HORAS[perguntaOpcao];
+    if (trabSemPergunta || !horas || t - toqueEm < horas * 3600000) return;
     pergunta = apitar = true;
     perguntaEm = apitoEm = t;
     versao++;
   } else if (t - perguntaEm >= RESPOSTA_MS) {
-    partePausar();  // o tempo fica: a pessoa decide se guarda ou apaga
     trabSozinho++;
-    avisar("Pausado sozinho");
+    partePausarSozinha();  // o tempo fica: a pessoa decide se guarda ou apaga
   } else if (t - apitoEm >= APITO_MS) {
     apitar = true;
     apitoEm = t;

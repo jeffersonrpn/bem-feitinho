@@ -69,9 +69,62 @@ void cronDesenharLista() {
   }
 }
 
-// ---------- Cronômetro ----------
 const char* const CONCLUIR = "DIREITA: concluir";
+
+// ---------- Cronômetro esquecido ----------
+// Telas de cor cheia e sem o gato: ele não está trabalhando nem dormindo (pausa da pessoa)
+void cronGrande(const char* s, int y) {
+  tft.setTextSize(2);
+  tft.setCursor(65 - (int)strlen(s) * 6, y);
+  tft.print(s);
+  tft.setTextSize(1);
+}
+// Aparece por cima de qualquer app
+void cronDesenharPergunta() {
+  char t[32];
+  tft.fillScreen(AMARELO);
+  tft.setTextColor(TINTA);
+  tft.setTextSize(5);
+  tft.setCursor(52, 5);
+  tft.print('?');
+  tft.setTextSize(1);
+  centralizado("Ainda crochetando?", 64, 50);
+  centralizado(trabNome().substring(0, 19).c_str(), 64, 62);
+  cronHora(t, sizeof(t), "", trabSegundos());
+  cronGrande(t, 74);
+  tft.setTextColor(VERMELHO);
+  unsigned long r = trabResta();
+  snprintf(t, sizeof(t), "Pausa em %02lu:%02lu", r / 60, r % 60);
+  centralizado(t, 64, 94);
+  tft.setTextColor(TINTA);
+  centralizado("OK: continuar", 64, 107);
+  centralizado("VOLTAR: pausar", 64, 118);
+}
+// O aparelho pausou por conta própria. Fica até a pessoa continuar, guardar ou apagar
+void cronDesenharSozinho() {
+  char t[32];
+  bool limite = trabSegundos() >= PARTE_LIMITE;
+  tft.fillScreen(TINTA);
+  tft.fillRoundRect(46, 5, 13, 30, 3, AMARELO);
+  tft.fillRoundRect(69, 5, 13, 30, 3, AMARELO);
+  tft.setTextColor(AMARELO);
+  centralizado("PAUSADO SOZINHO", 64, 40);
+  tft.setTextColor(PAPEL);
+  centralizado(cronAvisoTexto()[0] ? cronAvisoTexto() : limite ? "Limite de 24 horas" : "Ninguem respondeu", 64, 51);
+  tft.setTextColor(FEIXE);
+  centralizado(trabNome().substring(0, 19).c_str(), 64, 62);
+  tft.setTextColor(PAPEL);
+  cronHora(t, sizeof(t), "", trabSegundos());
+  cronGrande(t, 73);
+  if (!limite) centralizado("OK: continuar", 64, 92);
+  centralizado("Segure OK: guardar", 64, 101);
+  centralizado("Segure VOLTAR: apagar", 64, 110);
+  if (projAtual() >= 0) centralizado(CONCLUIR, 64, 119);
+}
+
+// ---------- Cronômetro ----------
 void cronDesenharTempo() {
+  if (trabPausouSozinho()) { cronDesenharSozinho(); return; }
   TrabEstado e = trabEstado();
   char t[32];
   cena(trabNome().substring(0, 19).c_str(), 64);
@@ -199,22 +252,4 @@ void cronAtualizar() {
   bool anima = cronTela == CRON_TEMPO && trabEstado() == RODANDO;
   if (trabVersao() != cronVersao || (anima && (trabSegundos() != cronDesenhado || millis() / 250 != cronQuadro)))
     cronDesenhar();
-}
-
-// ---------- Cronômetro esquecido ----------
-// Aparece por cima de qualquer app
-void cronDesenharPergunta() {
-  char t[24];
-  cena("Hora do Croch\x88", 62);
-  gato(millis() / 500 % 2 ? CROCHE_1 : CROCHE_PAUSA, 14, 23);
-  cronBalao(AMARELO, '?', TINTA);
-  caixa();
-  centralizado("Ainda crochetando?", 64, 79);
-  tft.setTextColor(AZUL);
-  centralizado(trabNome().substring(0, 19).c_str(), 64, 90);
-  tft.setTextColor(VERDE);
-  cronHora(t, sizeof(t), "", trabSegundos());
-  centralizado(t, 64, 101);
-  tft.setTextColor(TINTA);
-  centralizado("VOLTAR: pausar", 64, 114);
 }

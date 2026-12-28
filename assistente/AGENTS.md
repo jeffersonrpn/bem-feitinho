@@ -27,14 +27,14 @@ Tudo fica na raiz da pasta, para aparecer como abas na Arduino IDE.
 
 - `assistente.ino`: lista de apps, menu, `setup` e `loop`
 - `botoes.h`: pinos e a tarefa que lê os botões a cada 5 ms. O `loop` recebe os toques por `proximoEvento`.
-- `ui.h`: tela, cores e peças comuns (título, cena, painel, rodapé, lista)
+- `ui.h`: tela, cores e peças comuns (título, cena, painel, caixa, lista)
 - `desenhos.h`: gatinho, personas, ícones e sala. É gerado por `arte/gerar.py` (`python3 arte/gerar.py`, precisa de Pillow). Não editar à mão.
 - `standby.h`: apaga a tela depois de um tempo sem toque
 - `teclado.h`: teclado na tela
 - `rede.h`: conexão Wi-Fi, sem telas. Não renomear para `wifi.h`, que no Windows se confunde com `WiFi.h`.
 - `trabalho.h`: projetos, cronômetro e fila de partes, sem telas
 - `sincronia.h`: pareamento, envios e lista de projetos, sem telas
-- `app_*.h`: telas e botões, um arquivo por app. `app_cronometro.h` aparece como "Hora do Crochê" e `app_site.h` como "Sync".
+- `app_*.h`: telas e botões. `app_cronometro.h` é o app "Hora do Crochê", `app_ajustes.h` é "Ajustes" e `app_site.h` é a opção "Sync" dentro de Ajustes.
 - `api.h`: pedidos HTTPS ao site, em uma tarefa separada, e o leitor de JSON
 - `testes/`: testes que rodam no computador. A Arduino IDE ignora esta pasta.
 
@@ -49,13 +49,15 @@ A pasta e o arquivo `.ino` precisam manter o mesmo nome.
 
 ## Interface: gatinho virtual
 
-- O assistente é um gatinho. Cada app tem uma persona: agulha e novelo em Hora do Crochê, visor que copia em Sync, boina e tintas em Tela, óculos e chave inglesa em Ajustes.
+- O assistente é um gatinho. Cada app tem uma persona: agulha e novelo em Hora do Crochê, visor que copia em Sync, óculos e chave inglesa em Ajustes.
 - `tft` é uma imagem na memória (32 KB de RAM). As telas desenham nela, e `mostrar()`, no fim do `loop`, envia ao painel só as linhas que mudaram. Usar `painelSt` direto faz a tela piscar.
 - O painel recebe dados a no máximo 15 MHz (`PAINEL_HZ`), o limite do ST7735. A cada 3 s, `mostrar()` repete os comandos básicos e a imagem inteira, para o painel se recuperar de um erro no fio.
 - O Monitor Serial (115200) mostra o motivo do reinício e a memória livre a cada 5 s.
-- Usar as cores de `ui.h`, não as `ST77XX_*`. O teste de Tela é a exceção.
+- Usar as cores de `ui.h`, não as `ST77XX_*`.
 - Um texto centralizado tem no máximo 20 letras.
 - Um app novo precisa de um ícone 16x16 e de dois quadros do gato em `arte/gerar.py`. O menu comporta quatro apps.
+- Não há barra com os nomes dos botões. Eles fazem o mesmo em toda tela: ESQUERDA/CIMA, VOLTAR/CANCELAR, CONFIRMAR ("OK" nos textos) e DIREITA/BAIXO. Uma função que foge disso, como segurar um botão, precisa de um texto na própria tela.
+- Ajustes e suas listas usam só `lista()`, sem gato nem cenário. As opções, em ordem: Wi-Fi, Sync e Standby.
 
 ### Standby (`standby.h`)
 
@@ -67,7 +69,7 @@ A pasta e o arquivo `.ino` precisam manter o mesmo nome.
 ### Telas de Hora do Crochê (`app_cronometro.h`)
 
 - O app abre na lista: projetos em andamento, "Sem projeto" e "+ Novo projeto". O destaque segue o `id` do projeto, porque a lista pode mudar de ordem ao ser atualizada.
-- No cronômetro, OK inicia e pausa, segurar OK guarda, segurar VOLTA apaga (só pausado), VOLTA abre a lista e FIM (K1) pede para concluir o projeto.
+- No cronômetro, OK inicia e pausa, segurar OK guarda, segurar VOLTAR apaga (só pausado), VOLTAR abre a lista e DIREITA pede para concluir o projeto.
 - Se o projeto da parte aberta saiu da lista no site, o app abre direto no cronômetro, para a parte não ficar sem acesso.
 - A pergunta do cronômetro esquecido é desenhada por `perguntaManter()`, no `.ino`, e cobre qualquer app. Com ou sem resposta, termina no cronômetro.
 - `arte/telas.png` mostra as telas. Atualizar com `testes/telas/fotos/folha.png` quando uma tela mudar.
@@ -96,7 +98,7 @@ Preferences:
 
 ## Sincronia (`sincronia.h`)
 
-- No app Sync, a pessoa digita o código de 4 dígitos. Depois disso o envio é automático, um pedido por vez, sempre que houver Wi-Fi.
+- Em Ajustes > Sync, a pessoa digita o código de 4 dígitos. Depois disso o envio é automático, um pedido por vez, sempre que houver Wi-Fi.
 - Um item só sai da fila quando o site confirma o `id` dele. Após uma falha, a nova tentativa espera de 30 s a 16 min.
 - A parte que falhou é sempre a próxima a ser enviada. Se outra fosse antes, o total devolvido poderia já incluir a que falhou.
 

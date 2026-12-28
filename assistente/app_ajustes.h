@@ -2,69 +2,62 @@
 #include "rede.h"
 #include "teclado.h"
 #include "standby.h"
+#include "app_site.h"
 
-enum TelaAj { AJ_MENU, AJ_STANDBY, AJ_WIFI, AJ_BUSCA, AJ_REDES, AJ_NOME, AJ_SENHA, AJ_CONECTA, AJ_AVISO };
+enum { OPCAO_WIFI, OPCAO_SYNC, OPCAO_STANDBY, OPCOES };  // linhas do menu de Ajustes
+enum TelaAj { AJ_MENU, AJ_SYNC, AJ_STANDBY, AJ_WIFI, AJ_BUSCA, AJ_REDES, AJ_NOME, AJ_SENHA, AJ_CONECTA, AJ_AVISO };
 TelaAj aj, depoisAviso;
 int ajSel, nRedes;
 String redes[21], ssid, senha;
 bool aberta[21], redeAberta;
-unsigned long ultimoPonto, ajQuadro;
+unsigned long ultimoPonto;
 
 bool wifiOcupado() { return aj >= AJ_BUSCA && aj <= AJ_CONECTA; }
 
 // Gato com um balão ao lado e o texto embaixo
 void ajCena(uint16_t cor, const char* nome = "Wi-Fi") {
-  cena(nome, 56);
-  gato(AJUSTES_0, 4, 17);
-  painel(72, 21, 50, 30, cor);
-  tft.fillTriangle(66, 46, 73, 38, 73, 45, cor);
-  tft.drawLine(66, 46, 72, 38, TINTA);
-  tft.drawLine(66, 46, 72, 45, TINTA);
-  painel(2, 67, 124, 45, PAPEL);
-  tft.setTextColor(TINTA);
+  cena(nome, 62);
+  gato(AJUSTES_0, 4, 23);
+  painel(72, 27, 50, 30, cor);
+  tft.fillTriangle(66, 52, 73, 44, 73, 51, cor);
+  tft.drawLine(66, 52, 72, 44, TINTA);
+  tft.drawLine(66, 52, 72, 51, TINTA);
+  caixa();
 }
 void ajPontos() {
   int p = (millis() / 250) % 4;
-  for (int i = 0; i < 4; i++) tft.fillCircle(82 + i * 10, 36, 3, i == p ? AZUL : FEIXE);
+  for (int i = 0; i < 4; i++) tft.fillCircle(82 + i * 10, 42, 3, i == p ? AZUL : FEIXE);
 }
 
 void aviso(const char* l1, const String& l2, uint16_t cor, TelaAj volta) {
   aj = AJ_AVISO;
   depoisAviso = volta;
   ajCena(cor, volta == AJ_STANDBY ? "Standby" : "Wi-Fi");
-  sinalizar(cor == VERDE ? 'v' : '!', 97, 36, PAPEL);
+  sinalizar(cor == VERDE ? 'v' : '!', 97, 42, PAPEL);
   tft.setTextColor(cor);
-  centralizado(l1, 64, 78);
+  centralizado(l1, 64, 88);
   tft.setTextColor(TINTA);
-  centralizado(l2.substring(0, 20).c_str(), 64, 94);
-  rodape("", "VOLTA", "OK", "");
+  centralizado(l2.substring(0, 20).c_str(), 64, 104);
 }
 void esperando(const char* msg, const String& detalhe) {
   ajCena(PAPEL);
   ajPontos();
-  centralizado(msg, 64, 78);
-  centralizado(detalhe.substring(0, 20).c_str(), 64, 94);
-  rodape("", "CANCELA", "", "");
+  centralizado(msg, 64, 88);
+  centralizado(detalhe.substring(0, 20).c_str(), 64, 104);
 }
 void ajDesenhar() {
-  ajQuadro = millis() / 500;
-  const uint8_t* g = ajQuadro % 2 ? AJUSTES_1 : AJUSTES_0;
   if (aj == AJ_MENU) {
-    cena("Ajustes", 56);
-    gato(g, 35, 17);
-    item(74, "Wi-Fi", ajSel == 0);
-    item(93, (String("Standby: ") + STANDBY_NOME[standbyOpcao]).c_str(), ajSel == 1);
-    rodape("^", "VOLTA", "OK", "v");
+    String it[OPCOES] = {"Wi-Fi", "Sync", String("Standby: ") + STANDBY_NOME[standbyOpcao]};
+    lista("Ajustes", it, OPCOES, ajSel);
   } else if (aj == AJ_STANDBY) {
     String it[STANDBY_N];
     for (int i = 0; i < STANDBY_N; i++) it[i] = STANDBY_NOME[i];
     lista("Apagar a tela em", it, STANDBY_N, ajSel);
-    sinalizar('v', 114, 16 + standbyOpcao * 19 + 9, VERDE);  // a opção em uso
+    sinalizar('v', 114, linhaY(standbyOpcao) + 8, VERDE);  // a opção em uso
   } else if (aj == AJ_WIFI) {
     bool on = WiFi.status() == WL_CONNECTED;
     String it[] = {"Buscar redes", "Status", ssidSalvo.length() ? "Esquecer rede" : "(nenhuma salva)"};
     lista(on ? "Wi-Fi: conectado" : "Wi-Fi: desconectado", it, 3, ajSel);
-    gato(g, 35, 72, 41);  // espia por cima dos botões
   } else if (aj == AJ_REDES) lista("Escolha a rede", redes, nRedes, ajSel);
 }
 void ajIr(TelaAj t, int sel = 0) { aj = t; ajSel = sel; ajDesenhar(); }
@@ -91,6 +84,10 @@ void pedirSenha() {
 
 // Retorna false para sair do app
 bool ajEvento(Evento e) {
+  if (aj == AJ_SYNC) {
+    if (!siteEvento(e)) ajIr(AJ_MENU, OPCAO_SYNC);
+    return true;
+  }
   if (aj == AJ_NOME || aj == AJ_SENHA) {
     TecladoEstado r = tecladoEvento(e);
     if (r == TEC_CANCELADO) ajIr(AJ_WIFI);
@@ -123,19 +120,20 @@ bool ajEvento(Evento e) {
     }
     return true;
   }
-  int n = aj == AJ_MENU ? 2 : aj == AJ_STANDBY ? STANDBY_N : aj == AJ_WIFI ? 3 : nRedes;
+  int n = aj == AJ_MENU ? OPCOES : aj == AJ_STANDBY ? STANDBY_N : aj == AJ_WIFI ? 3 : nRedes;
   if (e.b == DIREITA || e.b == ESQUERDA) {
     ajSel = (ajSel + (e.b == DIREITA ? 1 : n - 1)) % n;
     ajDesenhar();
   } else if (e.b == VOLTAR) {
     if (aj == AJ_MENU) return false;
-    if (aj == AJ_STANDBY) ajIr(AJ_MENU, 1);
+    if (aj == AJ_STANDBY) ajIr(AJ_MENU, OPCAO_STANDBY);
     else ajIr(aj == AJ_WIFI ? AJ_MENU : AJ_WIFI);
   } else if (e.b == CONFIRMAR) {
-    if (aj == AJ_MENU && ajSel == 1) ajIr(AJ_STANDBY, standbyOpcao);
+    if (aj == AJ_MENU && ajSel == OPCAO_SYNC) { aj = AJ_SYNC; siteEntrar(); }
+    else if (aj == AJ_MENU && ajSel == OPCAO_STANDBY) ajIr(AJ_STANDBY, standbyOpcao);
     else if (aj == AJ_MENU) ajIr(AJ_WIFI);
     else if (aj == AJ_STANDBY) {
-      if (standbyEscolher(ajSel)) ajIr(AJ_MENU, 1);
+      if (standbyEscolher(ajSel)) ajIr(AJ_MENU, OPCAO_STANDBY);
       else aviso("Falha ao guardar", "Tente novamente", VERMELHO, AJ_STANDBY);
     } else if (aj == AJ_WIFI && ajSel == 0) buscar();
     else if (aj == AJ_WIFI && ajSel == 1) {
@@ -160,7 +158,8 @@ bool ajEvento(Evento e) {
   return true;
 }
 void ajAtualizar() {
-  if (aj == AJ_BUSCA) {
+  if (aj == AJ_SYNC) siteAtualizar();
+  else if (aj == AJ_BUSCA) {
     int q = WiFi.scanComplete();
     if (q >= 0) {
       nRedes = 0;
@@ -197,5 +196,5 @@ void ajAtualizar() {
       ultimoPonto = millis();
       ajPontos();
     }
-  } else if ((aj == AJ_MENU || aj == AJ_WIFI) && millis() / 500 != ajQuadro) ajDesenhar();
+  }
 }

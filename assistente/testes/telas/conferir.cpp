@@ -83,7 +83,13 @@ int main() {
   // Sync: código errado e depois o certo (1000)
   WiFi.estado = WL_CONNECTED;
   apertar(DIREITA);
+  foto("menu-ajustes");
   apertar(CONFIRMAR);
+  CONFERIR(naTela("Ajustes") && naTela("Wi-Fi") && naTela("Sync") && naTela("Standby"));
+  apertar(DIREITA);  // logo abaixo de Wi-Fi
+  foto("ajustes-sync");
+  apertar(CONFIRMAR);
+  CONFERIR(naTela("Nao pareado"));
   foto("sync-nao-pareado");
   apertar(CONFIRMAR);
   foto("sync-codigo");
@@ -103,6 +109,9 @@ int main() {
   apertar(CONFIRMAR);
   foto("sync-em-dia");
   apertar(VOLTAR);
+  CONFERIR(aj == AJ_MENU && ajSel == OPCAO_SYNC);  // volta para Ajustes, na mesma linha
+  apertar(VOLTAR);
+  CONFERIR(aberto < 0);
   apertar(ESQUERDA);
 
   // UC-07: a lista mostra os projetos do site, com o nome cortado em 19 letras
@@ -121,13 +130,13 @@ int main() {
   CONFERIR(naTela("Crochetando") && naTela("00:01:05") && naTela("Total: 04:31:05"));
   foto("uc08-rodando");
   apertar(CONFIRMAR);
-  CONFERIR(naTela("Segure OK: guardar") && naTela("Segure VOLTA: apagar"));
+  CONFERIR(naTela("Segure OK: guardar") && naTela("Segure VOLTAR: apagar") && naTela("DIREITA: concluir"));
   foto("uc08-pausado");
   std::string pausado = tft.texto;
   andar(5000);
   CONFERIR(tft.texto == pausado);
 
-  // UC-13: segurar VOLTA apaga só a parte atual. Rodando, não apaga
+  // UC-13: segurar VOLTAR apaga só a parte atual. Rodando, não apaga
   apertar(CONFIRMAR);
   apertar(VOLTAR, true);
   CONFERIR(naTela("Crochetando") && !naTela("Total: 04:30:00"));
@@ -247,13 +256,17 @@ int main() {
   apertar(CONFIRMAR, true);
   CONFERIR(naTela("Tempo guardado!"));
 
-  // Standby: em Ajustes, logo abaixo de Wi-Fi. Até aqui, em "Nunca", a tela não apagou
+  // Standby: em Ajustes, logo abaixo de Sync. Até aqui, em "Nunca", a tela não apagou
   CONFERIR(luz());
   for (int i = 0; i < 5 && aberto >= 0; i++) apertar(VOLTAR);
   while (selecionado != AJUSTES) apertar(DIREITA);
   apertar(CONFIRMAR);
   CONFERIR(naTela("Wi-Fi") && naTela("Standby: Nunca"));
   foto("ajustes");
+  apertar(CONFIRMAR);
+  foto("wifi");
+  apertar(VOLTAR);
+  apertar(DIREITA);
   apertar(DIREITA);
   foto("ajustes-standby");
   apertar(CONFIRMAR);
@@ -294,12 +307,28 @@ int main() {
       CONFERIR(!luz());
     }
   apertar(DIREITA);
-  apertar(DIREITA);  // o segundo toque já vale
+  apertar(DIREITA);  // o segundo toque já vale: de Standby para Wi-Fi
   CONFERIR(ajSel == 0);
   // Um toque longo que começou com a tela acesa não é cortado pelo standby
   andar(4700);
   apertar(CONFIRMAR, true);
   CONFERIR(luz() && aj == AJ_WIFI);
+  // Teclado de senha: todas as camadas cabem na tela
+  WiFi.busca = 1;
+  apertar(CONFIRMAR);
+  andar(100);
+  CONFERIR(aj == AJ_REDES);
+  apertar(ESQUERDA);  // "Outra rede..."
+  apertar(CONFIRMAR);
+  CONFERIR(aj == AJ_NOME);
+  foto("teclado-letras");
+  for (int c = 0; c < 3; c++) {
+    while (tecPos != (int)strlen(CAMADAS[tecCamada])) apertar(ESQUERDA);
+    apertar(CONFIRMAR);
+  }
+  foto("teclado-simbolos");
+  apertar(VOLTAR);
+  CONFERIR(aj == AJ_WIFI);
   apertar(VOLTAR);
   apertar(VOLTAR);
 

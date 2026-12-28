@@ -17,11 +17,11 @@ int tecTotal() { return strlen(CAMADAS[tecCamada]) + 3; }  // + camada, espaço,
 
 void tecCelula(int i) {
   int n = strlen(CAMADAS[tecCamada]);
-  int x = 1 + (i % 7) * 18, y = 32 + (i / 7) * 16;
-  tft.fillRect(x, y, 17, 15, i == tecPos ? AMARELO : CREME);
+  int x = 1 + (i % 7) * 18, y = 32 + (i / 7) * 19;
+  tft.fillRect(x, y, 17, 18, i == tecPos ? AMARELO : CREME);
   tft.setTextColor(i < n ? TINTA : AZUL);
-  if (i < n) { tft.setCursor(x + 6, y + 4); tft.print(CAMADAS[tecCamada][i]); }
-  else centralizado(i == n ? PROXIMA[tecCamada] : i == n + 1 ? "__" : "OK", x + 9, y + 4);
+  if (i < n) { tft.setCursor(x + 6, y + 5); tft.print(CAMADAS[tecCamada][i]); }
+  else centralizado(i == n ? PROXIMA[tecCamada] : i == n + 1 ? "__" : "OK", x + 9, y + 5);
 }
 void tecCampo() {
   painel(1, 15, 126, 15, PAPEL);
@@ -34,7 +34,6 @@ void tecDesenhar() {
   titulo(tecNome.c_str());
   tecCampo();
   for (int i = 0; i < tecTotal(); i++) tecCelula(i);
-  rodape("<", "APAGA", "OK", ">");
 }
 void tecladoAbrir(const String& nome, unsigned int maximo) {
   tecNome = nome.substring(0, 20);

@@ -1,4 +1,4 @@
-// Tela Sync. O pareamento e os envios ficam em sincronia.h
+// Telas de Ajustes > Sync. O pareamento e os envios ficam em sincronia.h
 #pragma once
 #include "ui.h"
 #include "sincronia.h"
@@ -19,11 +19,11 @@ TelaSite siteDesenhada = SITE_STATUS;
 // O visor do gato projeta um feixe com o alvo; o sinal no centro mostra o estado
 void siteCena(char sinal, uint16_t cor, bool animado) {
   int f = animado ? siteQuadro % 4 : 0;
-  cena("Sync", 56);
-  tft.fillTriangle(44, 37, 127, 17, 127, 63, FEIXE);
-  gato(siteQuadro % 2 ? SYNC_1 : SYNC_0, 0, 17);
+  cena("Sync", 62);
+  tft.fillTriangle(44, 43, 127, 23, 127, 69, FEIXE);
+  gato(siteQuadro % 2 ? SYNC_1 : SYNC_0, 0, 23);
   // Cantos do alvo
-  const int cx = 101, cy = 40, m = 14 + f % 2;
+  const int cx = 101, cy = 46, m = 14 + f % 2;
   for (int i = 0; i < 4; i++) {
     int sx = i % 2 ? 1 : -1, sy = i / 2 ? 1 : -1;
     int x = cx + sx * m, y = cy + sy * m;
@@ -41,8 +41,7 @@ void siteCena(char sinal, uint16_t cor, bool animado) {
     tft.fillCircle(cx, cy, 9, cor);
     sinalizar(sinal, cx, cy, PAPEL);
   }
-  painel(2, 67, 124, 45, PAPEL);
-  tft.setTextColor(TINTA);
+  caixa();
 }
 void siteDesenhar() {
   siteVersao = trabVersao();
@@ -51,27 +50,24 @@ void siteDesenhar() {
   if (siteTela == SITE_AVISO) {
     siteCena(siteCor == VERDE ? 'v' : '!', siteCor, false);
     tft.setTextColor(siteCor);
-    centralizado(siteLinha1, 64, 78);
+    centralizado(siteLinha1, 64, 88);
     tft.setTextColor(TINTA);
-    centralizado(siteLinha2, 64, 94);
-    rodape("", "VOLTA", "OK", "");
+    centralizado(siteLinha2, 64, 104);
   } else if (siteTela == SITE_ESPERA) {
     siteCena(' ', AZUL, true);
-    centralizado("Pareando...", 64, 86);
-    rodape("", "VOLTA", "", "");
+    centralizado("Pareando...", 64, 96);
   } else if (siteTela == SITE_CODIGO) {
     siteCena('?', AZUL, false);
-    centralizado("Codigo do site", 64, 72);
+    centralizado("Codigo do site", 64, 82);
     const int x0 = 64 - SITE_DIGITOS * 9;
     tft.setTextSize(2);
     for (int i = 0; i < SITE_DIGITOS; i++) {
-      painel(x0 + i * 18, 84, 17, 23, i == siteDigito ? AMARELO : CREME);
+      painel(x0 + i * 18, 95, 17, 23, i == siteDigito ? AMARELO : CREME);
       tft.setTextColor(TINTA);
-      tft.setCursor(x0 + i * 18 + 4, 88);
+      tft.setCursor(x0 + i * 18 + 4, 99);
       tft.print(siteCodigo[i]);
     }
     tft.setTextSize(1);
-    rodape("-", "VOLTA", "OK", "+");
   } else {
     char l[24];
     bool pareado = sincPareado(), enviando = sincEnviando(), falhou = sincFalhou();
@@ -79,13 +75,12 @@ void siteDesenhar() {
     uint16_t cor = enviando ? AZUL : pareado && !falhou ? VERDE : AMBAR;
     siteCena(!pareado ? '?' : falhou ? '!' : 'v', cor, enviando);
     tft.setTextColor(cor);
-    centralizado(enviando ? "Enviando..." : !pareado ? "Nao pareado" : falhou ? "Tentara de novo" : "Pareado", 64, 71);
+    centralizado(enviando ? "Enviando..." : !pareado ? "Nao pareado" : falhou ? "Tentara de novo" : "Pareado", 64, 80);
     tft.setTextColor(TINTA);
     snprintf(l, sizeof(l), "Para enviar: %d", n);
-    centralizado(l, 64, 81);
-    centralizado(pareado ? "OK: enviar agora" : "OK: digitar codigo", 64, 92);
-    if (pareado) centralizado("Segure OK: parear", 64, 102);
-    rodape("", "VOLTA", "OK", "");
+    centralizado(l, 64, 91);
+    centralizado(pareado ? "OK: enviar agora" : "OK: digitar codigo", 64, 103);
+    if (pareado) centralizado("Segure OK: parear", 64, 114);
   }
 }
 void siteAviso(const char* l1, const char* l2, uint16_t cor) {
@@ -103,7 +98,7 @@ void siteResultado() {
   if (r == PAREAR_DESFEITO && siteTela != SITE_STATUS) return;
   if (r == PAREAR_OK) siteAviso("Pareado!", "Envio automatico", VERDE);
   else if (r == PAREAR_NAO_SALVO) siteAviso("Pareado!", "Mas nao foi salvo", AMBAR);
-  else if (r == PAREAR_SEM_WIFI) siteAviso("Sem Wi-Fi", "Veja em Ajustes", VERMELHO);
+  else if (r == PAREAR_SEM_WIFI) siteAviso("Sem Wi-Fi", "Abra Ajustes > Wi-Fi", VERMELHO);
   else if (r == PAREAR_CODIGO_INVALIDO) siteAviso("Codigo invalido", "Gere outro no site", VERMELHO);
   else if (r == PAREAR_SEM_CONEXAO) siteAviso("Sem conexao", "Tente de novo", VERMELHO);
   else if (r == PAREAR_DESFEITO) siteAviso("Pareamento desfeito", "Pareie de novo", AMBAR);
@@ -122,7 +117,7 @@ void siteEntrar() {
   siteResultado();
   siteDesenhar();
 }
-// Retorna false para sair do app; um pareamento em andamento continua fora dele
+// Retorna false para voltar ao menu de Ajustes; um pareamento em andamento continua fora dele
 bool siteEvento(Evento e) {
   if (siteTela == SITE_ESPERA) return e.b != VOLTAR;
   if (siteTela == SITE_AVISO) {

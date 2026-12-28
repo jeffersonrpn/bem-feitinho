@@ -1,4 +1,4 @@
-// Assistente pessoal v0.8.0
+// Assistente pessoal v0.9.0
 #include "ui.h"
 #include "botoes.h"
 #include "standby.h"
@@ -6,8 +6,6 @@
 #include "sincronia.h"
 #include "app_ajustes.h"
 #include "app_cronometro.h"
-#include "app_site.h"
-#include "app_tela.h"
 
 const int BUZZER = 27;
 
@@ -17,14 +15,12 @@ struct App {
   const uint8_t* icone;    // 16x16, na barra do menu
   const uint8_t* gato[2];  // persona do gatinho no menu
   void (*entrar)();
-  bool (*evento)(Evento);  // false = sair; nullptr = VOLTA sai
+  bool (*evento)(Evento);  // false = sair
   void (*atualizar)();
 };
 App apps[] = {
   {"Hora do Croch\x88", ICONE_CROCHE, {CROCHE_0, CROCHE_1}, cronEntrar, cronEvento, cronAtualizar},
-  {"Sync",    ICONE_SYNC,    {SYNC_0, SYNC_1},       siteEntrar, siteEvento, siteAtualizar},
-  {"Tela",    ICONE_TELA,    {TELA_0, TELA_1},       telaTeste,  nullptr,    nullptr},
-  {"Ajustes", ICONE_AJUSTES, {AJUSTES_0, AJUSTES_1}, ajEntrar,   ajEvento,   ajAtualizar},
+  {"Ajustes", ICONE_AJUSTES, {AJUSTES_0, AJUSTES_1}, ajEntrar, ajEvento, ajAtualizar},
 };
 const int TOTAL = sizeof(apps) / sizeof(apps[0]);
 const int AJUSTES = TOTAL - 1;  // sempre o último, à direita
@@ -52,7 +48,7 @@ void desenharMenu() {
   if (trabEstado() == RODANDO) tft.fillTriangle(7, 6, 7, 12, 11, 9, VERDE);  // o tempo está correndo
   for (int i = 0; i < TOTAL; i++) {
     bool sel = i == selecionado;
-    int x = 2 + i * 32, y = sel ? 99 : 102;
+    int x = 66 - TOTAL * 16 + i * 32, y = sel ? 99 : 102;
     painel(x, y, 28, 24, sel ? AMARELO : PAPEL);
     if (sel) tft.drawRoundRect(x + 1, y + 1, 26, 22, 2, TINTA);
     desenho(apps[i].icone, x + 6, y + 4, 16, 16);
@@ -87,7 +83,7 @@ void diagnostico() {
 
 void setup() {
   Serial.begin(115200);
-  Serial.printf("\nAssistente v0.8.0, motivo do reinicio: %d\n", (int)esp_reset_reason());
+  Serial.printf("\nAssistente v0.9.0, motivo do reinicio: %d\n", (int)esp_reset_reason());
   pinMode(TFT_BLK, OUTPUT);
   digitalWrite(TFT_BLK, HIGH);
   botoesIniciar();
@@ -113,9 +109,7 @@ void tratarBotao(Evento e) {
     if (e.b == DIREITA)        { selecionado = (selecionado + 1) % TOTAL; desenharMenu(); }
     else if (e.b == ESQUERDA)  { selecionado = (selecionado + TOTAL - 1) % TOTAL; desenharMenu(); }
     else if (e.b == CONFIRMAR) abrirApp();
-  } else if (apps[aberto].evento) {
-    if (!apps[aberto].evento(e)) irParaMenu();
-  } else if (e.b == VOLTAR) irParaMenu();
+  } else if (!apps[aberto].evento(e)) irParaMenu();
 }
 
 void loop() {

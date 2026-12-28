@@ -3,7 +3,7 @@
 
 const int PINOS[4] = {32, 33, 25, 26};  // K1..K4
 int repouso[4];
-bool estavel[4], leitura[4], longoFeito[4];
+bool estavel[4], leitura[4], longoFeito[4], descartar[4];
 unsigned long mudou[4], apertou[4], repetiu[4];
 
 QueueHandle_t filaBotoes;
@@ -20,16 +20,21 @@ Evento lerEvento() {
       if (agora) {
         apertou[i] = repetiu[i] = t;
         longoFeito[i] = false;
+        // Com a tela apagada, o toque só acorda: nada mais sai deste botão até ele ser solto
+        descartar[i] = telaApagada;
+        if (descartar[i]) return {ACORDAR, false};
         if (seta) return {(Botao)i, false};
-      } else if (!seta && !longoFeito[i]) return {(Botao)i, false};
+      } else if (!seta && !longoFeito[i] && !descartar[i]) return {(Botao)i, false};
     }
-    if (estavel[i] && t - apertou[i] > 600) {
+    if (estavel[i] && !descartar[i] && t - apertou[i] > 600) {
       if (seta && t - repetiu[i] > 140) { repetiu[i] = t; return {(Botao)i, false}; }
       if (!seta && !longoFeito[i]) { longoFeito[i] = true; return {(Botao)i, true}; }
     }
   }
   return {NENHUM, false};
 }
+
+bool botaoApertado() { return estavel[0] || estavel[1] || estavel[2] || estavel[3]; }
 
 // Lê os botões a cada 5 ms em uma tarefa própria. Assim, um toque rápido não se perde
 // enquanto o loop desenha a tela ou espera o Wi-Fi

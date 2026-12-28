@@ -8,7 +8,7 @@
 // que mudaram, para a animação não piscar.
 Adafruit_ST7735 painelSt(5, 16, 17);  // CS, DC, RES
 GFXcanvas16 tft(128, 128);
-enum Botao { DIREITA, CONFIRMAR, VOLTAR, ESQUERDA, NENHUM };  // K1..K4
+enum Botao { DIREITA, CONFIRMAR, VOLTAR, ESQUERDA, NENHUM, ACORDAR };  // K1..K4; ACORDAR = toque com a tela apagada
 struct Evento { Botao b; bool longo; };
 
 constexpr uint16_t cor(uint8_t r, uint8_t g, uint8_t b) { return (r >> 3) << 11 | (g >> 2) << 5 | b >> 3; }
@@ -37,10 +37,14 @@ void painelReanimar() {
   painelSt.sendCommand(ST77XX_DISPON);
 }
 
-void mostrar() {
+const int TFT_BLK = 4;             // luz da tela
+volatile bool telaApagada = false;  // standby; a tarefa dos botões também lê
+
+void mostrar(bool tudo = false) {
+  if (telaApagada) return;
   static uint32_t antes[128];
   static unsigned long reanimado = 0;
-  bool primeira = millis() - reanimado > 3000 || reanimado == 0;
+  bool primeira = tudo || millis() - reanimado > 3000 || reanimado == 0;
   if (primeira) { painelReanimar(); reanimado = millis(); }
   uint16_t* p = tft.getBuffer();
   int ini = -1;
@@ -55,6 +59,18 @@ void mostrar() {
     if (mudou && ini < 0) ini = y;
     if (!mudou && ini >= 0) { painelSt.drawRGBBitmap(0, ini, p + ini * 128, 128, y - ini); ini = -1; }
   }
+}
+
+// Os apps continuam desenhando em `tft` com a tela apagada, então a imagem já está atual ao acender
+void telaApagar() {
+  telaApagada = true;
+  digitalWrite(TFT_BLK, LOW);
+}
+void telaAcender() {
+  if (!telaApagada) return;
+  telaApagada = false;
+  mostrar(true);  // a imagem antes da luz, para a tela velha não aparecer
+  digitalWrite(TFT_BLK, HIGH);
 }
 
 // ---------- Desenhos de desenhos.h ----------

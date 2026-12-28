@@ -62,6 +62,7 @@ void sincronizar() {
 int main() {
   alarm(60);
   site = siteFalso;
+  memoria["standby/seg"] = "0";  // nunca apaga; o standby tem a sua parte no fim
   setup();
   andar(300);
   foto("menu");
@@ -245,6 +246,103 @@ int main() {
   memoriaFalha = false;
   apertar(CONFIRMAR, true);
   CONFERIR(naTela("Tempo guardado!"));
+
+  // Standby: em Ajustes, logo abaixo de Wi-Fi. Até aqui, em "Nunca", a tela não apagou
+  CONFERIR(luz());
+  for (int i = 0; i < 5 && aberto >= 0; i++) apertar(VOLTAR);
+  while (selecionado != AJUSTES) apertar(DIREITA);
+  apertar(CONFIRMAR);
+  CONFERIR(naTela("Wi-Fi") && naTela("Standby: Nunca"));
+  foto("ajustes");
+  apertar(DIREITA);
+  foto("ajustes-standby");
+  apertar(CONFIRMAR);
+  CONFERIR(naTela("5 seg") && naTela("10 seg") && naTela("30 seg") && naTela("60 seg") && naTela("Nunca"));
+  foto("standby-opcoes");
+  apertar(DIREITA);  // depois de "Nunca" volta para "5 seg"
+  memoriaFalha = true;
+  apertar(CONFIRMAR);
+  CONFERIR(naTela("Falha ao guardar") && STANDBY_SEG[standbyOpcao] == 0);
+  foto("standby-falha");
+  memoriaFalha = false;
+  apertar(CONFIRMAR);
+  apertar(DIREITA);
+  apertar(CONFIRMAR);
+  CONFERIR(naTela("Standby: 5 seg") && memoria["standby/seg"] == "5");
+  andar(4800);
+  CONFERIR(luz());
+  andar(200);
+  CONFERIR(!luz());
+
+  // Nenhum botão faz nada no toque que acorda: nem curto, nem longo, nem ao soltar
+  for (int b = 0; b < 4; b++)
+    for (bool longo : {false, true}) {
+      std::string antes = tft.texto;
+      int sel = ajSel;
+      CONFERIR(!luz());
+      pinos[PINOS[b]] = 1;
+      andar(60);
+      CONFERIR(luz() && painelIgual());  // acende ao apertar, sem esperar soltar
+      andar(longo ? 7000 : 0);           // segurar não repete nem deixa apagar
+      CONFERIR(luz());
+      pinos[PINOS[b]] = 0;
+      andar(60);
+      CONFERIR(aberto == AJUSTES && aj == AJ_MENU && ajSel == sel && tft.texto == antes);
+      andar(4800);
+      CONFERIR(luz());  // a conta recomeçou
+      andar(300);
+      CONFERIR(!luz());
+    }
+  apertar(DIREITA);
+  apertar(DIREITA);  // o segundo toque já vale
+  CONFERIR(ajSel == 0);
+  // Um toque longo que começou com a tela acesa não é cortado pelo standby
+  andar(4700);
+  apertar(CONFIRMAR, true);
+  CONFERIR(luz() && aj == AJ_WIFI);
+  apertar(VOLTAR);
+  apertar(VOLTAR);
+
+  // O cronômetro continua igual com a tela apagada
+  while (selecionado != 0) apertar(DIREITA);
+  apertar(CONFIRMAR);
+  apertar(CONFIRMAR);
+  CONFERIR(naTela("OK para iniciar"));
+  apertar(CONFIRMAR);
+  unsigned long comeco = relogio;
+  andar(600000);
+  CONFERIR(!luz() && trabEstado() == RODANDO);
+  apertar(CONFIRMAR);
+  CONFERIR(luz() && naTela("Crochetando") && naTela("00:10:00") && relogio - comeco < 601000);
+  apertar(CONFIRMAR);
+  CONFERIR(naTela("Segure OK: guardar"));
+  apertar(CONFIRMAR);
+
+  // UC-22 com a tela apagada: a pergunta acende a tela, e o primeiro toque depois disso já responde
+  andar(6000);
+  CONFERIR(!luz());
+  for (int i = 0; i < 4000 && !luz(); i++) esperar(1);
+  CONFERIR(luz() && naTela("Ainda crochetando?") && painelIgual());
+  apertar(CONFIRMAR);
+  CONFERIR(naTela("Crochetando") && !trabPergunta());
+  // Sem resposta, o aviso de que pausou espera a pessoa acordar a tela
+  for (int i = 0; i < 5000 && trabEstado() == RODANDO; i++) esperar(1);
+  andar(6000);
+  CONFERIR(!luz() && trabEstado() == PAUSADO);
+  apertar(VOLTAR);
+  CONFERIR(luz() && naTela("Pausado sozinho"));
+
+  // A escolha volta depois de religar; sem escolha, são 30 segundos
+  standbyOpcao = 2;
+  standbyIniciar();
+  CONFERIR(STANDBY_SEG[standbyOpcao] == 5);
+  memoria.erase("standby/seg");
+  standbyOpcao = 2;
+  standbyIniciar();
+  andar(29000);
+  CONFERIR(luz());
+  andar(1100);
+  CONFERIR(!luz());
 
   printf("%s: %d erro(s)\n", erros ? "FALHOU" : "telas ok", erros);
   return erros > 0;

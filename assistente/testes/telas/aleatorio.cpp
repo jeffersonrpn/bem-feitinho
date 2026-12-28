@@ -39,7 +39,8 @@ int main(int, char** v) {
     else if (r < 96) relogio += rand() % 20000000;
     else andar(rand() % 3000);
     if (rand() % 3 == 0) responderRede();
-    if (!painelIgual()) { erros++; puts("ERRO painel diferente da memoria"); }
+    if (luz() == telaApagada) { erros++; puts("ERRO luz diferente do standby"); }
+    if (luz() && !painelIgual()) { erros++; puts("ERRO painel diferente da memoria"); }
   }
   // No fim, os botões ainda levam ao menu?
   memoriaFalha = false;

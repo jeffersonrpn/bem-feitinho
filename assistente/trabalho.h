@@ -271,9 +271,11 @@ void trabIniciar() {
 }
 
 // ---------- Ações das telas ----------
+// O toque que só acorda a tela também mostra que a pessoa está ali, mas não apaga o aviso que ela ainda não viu
+void trabPresente() { toqueEm = millis(); }
 // Chamar a cada toque em um botão, em qualquer tela: reinicia a conta do cronômetro esquecido
 void trabTocou() {
-  toqueEm = millis();
+  trabPresente();
   if (avisoTexto[0]) avisar("");
 }
 // OK: inicia, pausa ou continua (UC-08)

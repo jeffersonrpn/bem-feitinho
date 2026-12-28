@@ -1,8 +1,9 @@
 #pragma once
 #include "rede.h"
 #include "teclado.h"
+#include "standby.h"
 
-enum TelaAj { AJ_MENU, AJ_WIFI, AJ_BUSCA, AJ_REDES, AJ_NOME, AJ_SENHA, AJ_CONECTA, AJ_AVISO };
+enum TelaAj { AJ_MENU, AJ_STANDBY, AJ_WIFI, AJ_BUSCA, AJ_REDES, AJ_NOME, AJ_SENHA, AJ_CONECTA, AJ_AVISO };
 TelaAj aj, depoisAviso;
 int ajSel, nRedes;
 String redes[21], ssid, senha;
@@ -12,8 +13,8 @@ unsigned long ultimoPonto, ajQuadro;
 bool wifiOcupado() { return aj >= AJ_BUSCA && aj <= AJ_CONECTA; }
 
 // Gato com um balão ao lado e o texto embaixo
-void ajCena(uint16_t cor) {
-  cena("Wi-Fi", 56);
+void ajCena(uint16_t cor, const char* nome = "Wi-Fi") {
+  cena(nome, 56);
   gato(AJUSTES_0, 4, 17);
   painel(72, 21, 50, 30, cor);
   tft.fillTriangle(66, 46, 73, 38, 73, 45, cor);
@@ -30,7 +31,7 @@ void ajPontos() {
 void aviso(const char* l1, const String& l2, uint16_t cor, TelaAj volta) {
   aj = AJ_AVISO;
   depoisAviso = volta;
-  ajCena(cor);
+  ajCena(cor, volta == AJ_STANDBY ? "Standby" : "Wi-Fi");
   sinalizar(cor == VERDE ? 'v' : '!', 97, 36, PAPEL);
   tft.setTextColor(cor);
   centralizado(l1, 64, 78);
@@ -49,10 +50,16 @@ void ajDesenhar() {
   ajQuadro = millis() / 500;
   const uint8_t* g = ajQuadro % 2 ? AJUSTES_1 : AJUSTES_0;
   if (aj == AJ_MENU) {
-    cena("Ajustes", 70);
-    gato(g, 35, 30);
-    item(90, "Wi-Fi", true);
-    rodape("", "VOLTA", "OK", "");
+    cena("Ajustes", 56);
+    gato(g, 35, 17);
+    item(74, "Wi-Fi", ajSel == 0);
+    item(93, (String("Standby: ") + STANDBY_NOME[standbyOpcao]).c_str(), ajSel == 1);
+    rodape("^", "VOLTA", "OK", "v");
+  } else if (aj == AJ_STANDBY) {
+    String it[STANDBY_N];
+    for (int i = 0; i < STANDBY_N; i++) it[i] = STANDBY_NOME[i];
+    lista("Apagar a tela em", it, STANDBY_N, ajSel);
+    sinalizar('v', 114, 16 + standbyOpcao * 19 + 9, VERDE);  // a opção em uso
   } else if (aj == AJ_WIFI) {
     bool on = WiFi.status() == WL_CONNECTED;
     String it[] = {"Buscar redes", "Status", ssidSalvo.length() ? "Esquecer rede" : "(nenhuma salva)"};
@@ -60,7 +67,7 @@ void ajDesenhar() {
     gato(g, 35, 72, 41);  // espia por cima dos botões
   } else if (aj == AJ_REDES) lista("Escolha a rede", redes, nRedes, ajSel);
 }
-void ajIr(TelaAj t) { aj = t; ajSel = 0; ajDesenhar(); }
+void ajIr(TelaAj t, int sel = 0) { aj = t; ajSel = sel; ajDesenhar(); }
 void ajEntrar() { ajIr(AJ_MENU); }
 
 void buscar() {
@@ -103,7 +110,10 @@ bool ajEvento(Evento e) {
   }
   if (aj == AJ_AVISO) {
     if (e.b == CONFIRMAR && depoisAviso == AJ_SENHA) pedirSenha();
-    else if (e.b == CONFIRMAR || e.b == VOLTAR) ajIr(AJ_WIFI);
+    else if (e.b == CONFIRMAR || e.b == VOLTAR) {
+      if (depoisAviso == AJ_STANDBY) ajIr(AJ_STANDBY, standbyOpcao);
+      else ajIr(AJ_WIFI);
+    }
     return true;
   }
   if (aj == AJ_BUSCA || aj == AJ_CONECTA) {
@@ -113,16 +123,21 @@ bool ajEvento(Evento e) {
     }
     return true;
   }
-  int n = aj == AJ_MENU ? 1 : aj == AJ_WIFI ? 3 : nRedes;
+  int n = aj == AJ_MENU ? 2 : aj == AJ_STANDBY ? STANDBY_N : aj == AJ_WIFI ? 3 : nRedes;
   if (e.b == DIREITA || e.b == ESQUERDA) {
     ajSel = (ajSel + (e.b == DIREITA ? 1 : n - 1)) % n;
     ajDesenhar();
   } else if (e.b == VOLTAR) {
     if (aj == AJ_MENU) return false;
-    ajIr(aj == AJ_WIFI ? AJ_MENU : AJ_WIFI);
+    if (aj == AJ_STANDBY) ajIr(AJ_MENU, 1);
+    else ajIr(aj == AJ_WIFI ? AJ_MENU : AJ_WIFI);
   } else if (e.b == CONFIRMAR) {
-    if (aj == AJ_MENU) ajIr(AJ_WIFI);
-    else if (aj == AJ_WIFI && ajSel == 0) buscar();
+    if (aj == AJ_MENU && ajSel == 1) ajIr(AJ_STANDBY, standbyOpcao);
+    else if (aj == AJ_MENU) ajIr(AJ_WIFI);
+    else if (aj == AJ_STANDBY) {
+      if (standbyEscolher(ajSel)) ajIr(AJ_MENU, 1);
+      else aviso("Falha ao guardar", "Tente novamente", VERMELHO, AJ_STANDBY);
+    } else if (aj == AJ_WIFI && ajSel == 0) buscar();
     else if (aj == AJ_WIFI && ajSel == 1) {
       if (WiFi.status() == WL_CONNECTED)
         aviso(WiFi.SSID().substring(0, 21).c_str(), WiFi.localIP().toString(), VERDE, AJ_WIFI);

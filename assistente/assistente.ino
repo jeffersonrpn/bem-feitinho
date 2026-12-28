@@ -1,4 +1,4 @@
-// Assistente pessoal v0.6.2
+// Assistente pessoal v0.7.0
 #include "ui.h"
 #include "botoes.h"
 #include "trabalho.h"
@@ -60,6 +60,18 @@ void desenharMenu() {
 void abrirApp() { aberto = selecionado; apps[aberto].entrar(); }
 void irParaMenu() { aberto = -1; desenharMenu(); }
 
+// Cronômetro esquecido: a pergunta cobre qualquer app e, com ou sem resposta, termina em Hora do Crochê
+bool perguntando = false;
+void perguntaManter() {
+  if (trabApito()) tone(BUZZER, 1500, 400);
+  if (trabPergunta()) cronDesenharPergunta();
+  else if (perguntando) {
+    selecionado = aberto = 0;
+    cronAbrirTempo();
+  }
+  perguntando = trabPergunta();
+}
+
 // Estado no Monitor Serial (115200) a cada 5 s, para investigar travamentos
 void diagnostico() {
   static unsigned long antes = 0;
@@ -72,7 +84,7 @@ void diagnostico() {
 
 void setup() {
   Serial.begin(115200);
-  Serial.printf("\nAssistente v0.6.2, motivo do reinicio: %d\n", (int)esp_reset_reason());
+  Serial.printf("\nAssistente v0.7.0, motivo do reinicio: %d\n", (int)esp_reset_reason());
   pinMode(TFT_BLK, OUTPUT);
   digitalWrite(TFT_BLK, HIGH);
   botoesIniciar();
@@ -88,6 +100,11 @@ void setup() {
 void tratarBotao(Evento e) {
   tone(BUZZER, 2000, 30);
   trabTocou();
+  if (perguntando) {
+    if (e.b == CONFIRMAR || e.b == VOLTAR) trabResponder(e.b == CONFIRMAR);
+    perguntaManter();
+    return;
+  }
   if (aberto < 0) {
     if (e.b == DIREITA)        { selecionado = (selecionado + 1) % TOTAL; desenharMenu(); }
     else if (e.b == ESQUERDA)  { selecionado = (selecionado + TOTAL - 1) % TOTAL; desenharMenu(); }
@@ -104,12 +121,14 @@ void loop() {
   bool on = WiFi.status() == WL_CONNECTED;
   if (on != conectadoAntes) {
     conectadoAntes = on;
-    if (aberto < 0) desenharMenu();
+    if (perguntando) {}  // a pergunta continua na frente
+    else if (aberto < 0) desenharMenu();
     else if (aberto == AJUSTES && aj == AJ_WIFI) ajDesenhar();
   }
-  if (aberto >= 0 && apps[aberto].atualizar) apps[aberto].atualizar();
-
-  if (aberto < 0 && millis() / 500 != menuQuadro) desenharMenu();
+  perguntaManter();
+  if (perguntando) {}
+  else if (aberto >= 0) { if (apps[aberto].atualizar) apps[aberto].atualizar(); }
+  else if (millis() / 500 != menuQuadro) desenharMenu();
   // Trata todos os toques antes de enviar a tela: só a última aparece
   Evento e;
   while (proximoEvento(&e)) tratarBotao(e);

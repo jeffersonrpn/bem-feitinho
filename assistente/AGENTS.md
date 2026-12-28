@@ -56,6 +56,14 @@ A pasta e o arquivo `.ino` precisam manter o mesmo nome.
 - Um texto centralizado tem no máximo 20 letras.
 - Um app novo precisa de um ícone 16x16 e de dois quadros do gato em `arte/gerar.py`. O menu comporta quatro apps.
 
+### Telas de Hora do Crochê (`app_cronometro.h`)
+
+- O app abre na lista: projetos em andamento, "Sem projeto" e "+ Novo projeto". O destaque segue o `id` do projeto, porque a lista pode mudar de ordem ao ser atualizada.
+- No cronômetro, OK inicia e pausa, segurar OK guarda, segurar VOLTA apaga (só pausado), VOLTA abre a lista e FIM (K1) pede para concluir o projeto.
+- Se o projeto da parte aberta saiu da lista no site, o app abre direto no cronômetro, para a parte não ficar sem acesso.
+- A pergunta do cronômetro esquecido é desenhada por `perguntaManter()`, no `.ino`, e cobre qualquer app. Com ou sem resposta, termina no cronômetro.
+- `arte/telas.png` mostra as telas. Atualizar com `testes/telas/fotos/folha.png` quando uma tela mudar.
+
 ## Projetos e cronômetro (`trabalho.h`)
 
 - "Parte" é um período cronometrado. Cada parte pertence a um projeto ou fica em "Sem projeto".
@@ -88,6 +96,7 @@ Preferences:
 
 - `testes/rodar.sh` testa a lógica no computador, contra um site simulado e uma memória que pode encher ou perder energia. Precisa de `g++` com C++20.
 - Cada caso de `testes/logica/testes.cpp` diz quais UC e RN cobre. Um caso novo de uso precisa de um teste.
+- `testes/telas/rodar.sh` roda o sketch inteiro com a Adafruit GFX verdadeira e um site falso. `conferir.cpp` percorre cada caso de uso pelos botões, e `aleatorio.cpp` aperta tudo ao acaso. Os dois acusam letra fora da tela e painel diferente da memória. As fotos ficam em `testes/telas/fotos/`.
 - O GitHub roda os testes e compila o programa em cada pull request que altera `assistente/`.
 
 ## Compilação

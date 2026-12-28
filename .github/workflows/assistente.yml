@@ -23,6 +23,22 @@ jobs:
       - name: Testar a lógica no computador
         run: assistente/testes/rodar.sh
 
+  telas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Percorrer as telas no computador
+        run: |
+          pip install --quiet --break-system-packages pillow
+          bash assistente/testes/telas/rodar.sh
+      - name: Guardar as fotos das telas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: telas
+          path: assistente/testes/telas/fotos/folha.png
+
   compilar:
     runs-on: ubuntu-latest
     timeout-minutes: 30

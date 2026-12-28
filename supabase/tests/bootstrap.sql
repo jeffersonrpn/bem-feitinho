@@ -1,8 +1,12 @@
 -- The minimum of a Supabase project needed to run the migrations on a plain
 -- PostgreSQL server.
-create role anon nologin;
-create role authenticated nologin;
-create role service_role nologin bypassrls;
+-- Roles belong to the whole server, so another database may already have them.
+do $$ begin
+  create role anon nologin;
+  create role authenticated nologin;
+  create role service_role nologin bypassrls;
+exception when duplicate_object then null;
+end $$;
 create schema auth;
 create table auth.users (
   id uuid primary key,

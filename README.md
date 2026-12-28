@@ -87,10 +87,34 @@ fields of the calculators.
 
 - `POST /api/dispositivo/parear`
 - `POST /api/dispositivo/sessoes`
+- `GET` and `POST /api/dispositivo/projetos`
+- `POST /api/dispositivo/projetos/concluir`
 
 The request formats are in `src/lib/assistant/contract.ts`. These endpoints
-need `SUPABASE_SERVICE_ROLE_KEY` and the
-`202612270001_create_assistant_devices.sql` migration.
+need `SUPABASE_SERVICE_ROLE_KEY` and the migrations
+`202612270001_create_assistant_devices.sql` and
+`202612280001_create_projects.sql`.
+
+### Database tests
+
+`supabase/tests/run.sh` applies every migration to an empty local PostgreSQL
+database (15 or newer) and checks the project rules and the access policies.
+It uses the `PG*` variables; never point it at the Supabase project.
+
+### Browser tests
+
+`yarn test:e2e` runs the use cases in a real browser, against the built site
+and a local database. It also compiles the assistant's real logic
+(`assistente/*.h`) and connects it to that site, so a change on either side
+that breaks the contract fails here. It needs:
+
+- a local PostgreSQL 15 or newer, reached through the `PG*` variables. The
+  database `bem_feitinho_e2e` is erased on every run;
+- [PostgREST](https://github.com/PostgREST/postgrest/releases) in the `PATH`,
+  or its location in `POSTGREST`;
+- `g++` with C++20, and `npx playwright install chromium`.
+
+It never connects to the Supabase project set in `.env`.
 
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 

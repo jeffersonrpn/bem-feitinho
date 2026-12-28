@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import {
   Accordion,
   AccordionDetails,
@@ -30,11 +31,16 @@ import type {
 import { calculatorEngines } from "@/domain/calculators/engines";
 
 import { DynamicField } from "../DynamicField/DynamicField";
-import { WorkTimePicker } from "./WorkTimePicker";
+import { WorkTimePicker, type LinkedProject } from "./WorkTimePicker";
 
 type CalculatorFormProps = {
   calculator: CalculatorConfig;
-  onSubmit: (values: FieldValues) => void | Promise<void>;
+  /** Project that the person came from, whose time fills in the form. */
+  initialProjectId?: string;
+  onSubmit: (
+    values: FieldValues,
+    project?: LinkedProject,
+  ) => void | Promise<void>;
   onBack: () => void;
   contextHistory?: HistoricalCalculation[];
   historyStatus?: "loading" | "ready" | "error";
@@ -125,11 +131,13 @@ function renderFields(
 
 export function CalculatorForm({
   calculator,
+  initialProjectId,
   onSubmit,
   onBack,
   contextHistory,
   historyStatus = "loading",
 }: CalculatorFormProps) {
+  const [project, setProject] = useState<LinkedProject>();
   const schema = createCalculatorSchema(calculator.fields);
   const {
     control,
@@ -157,7 +165,7 @@ export function CalculatorForm({
       component="form"
       className="calculator-form"
       spacing={2.5}
-      onSubmit={handleSubmit(onSubmit)}
+      onSubmit={handleSubmit((submitted) => onSubmit(submitted, project))}
     >
       <Box className="calculator-form-heading">
         <Typography variant="h2" component="h1">
@@ -181,8 +189,13 @@ export function CalculatorForm({
           {renderFields(requiredFields, control, values, preview)}
           {calculator.workTime && (
             <WorkTimePicker
+              calculatorId={calculator.id}
               config={calculator.workTime}
-              onApply={(timeValues) => {
+              initialProjectId={initialProjectId}
+              project={project}
+              onUnlink={() => setProject(undefined)}
+              onApply={(timeValues, newProject) => {
+                setProject(newProject);
                 for (const [fieldId, value] of Object.entries(timeValues)) {
                   setValue(fieldId, value, {
                     shouldDirty: true,

@@ -31,8 +31,11 @@ Tudo fica na raiz da pasta, para aparecer como abas na Arduino IDE.
 - `desenhos.h`: gatinho, personas, ícones e sala. É gerado por `arte/gerar.py` (`python3 arte/gerar.py`, precisa de Pillow). Não editar à mão.
 - `teclado.h`: teclado na tela
 - `rede.h`: conexão Wi-Fi, sem telas. Não renomear para `wifi.h`, que no Windows se confunde com `WiFi.h`.
-- `app_*.h`: um arquivo por app. `app_cronometro.h` aparece como "Hora do Crochê" e `app_site.h` como "Sync".
-- `api.h`: pedidos HTTPS ao site, em uma tarefa separada
+- `trabalho.h`: projetos, cronômetro e fila de partes, sem telas
+- `sincronia.h`: pareamento, envios e lista de projetos, sem telas
+- `app_*.h`: telas e botões, um arquivo por app. `app_cronometro.h` aparece como "Hora do Crochê" e `app_site.h` como "Sync".
+- `api.h`: pedidos HTTPS ao site, em uma tarefa separada, e o leitor de JSON
+- `testes/`: testes que rodam no computador. A Arduino IDE ignora esta pasta.
 
 A pasta e o arquivo `.ino` precisam manter o mesmo nome.
 
@@ -53,30 +56,66 @@ A pasta e o arquivo `.ino` precisam manter o mesmo nome.
 - Um texto centralizado tem no máximo 20 letras.
 - Um app novo precisa de um ícone 16x16 e de dois quadros do gato em `arte/gerar.py`. O menu comporta quatro apps.
 
-## Cronômetro
+### Telas de Hora do Crochê (`app_cronometro.h`)
 
-- OK inicia e pausa. Segurar OK guarda a sessão. Segurar VOLTA apaga, só com o tempo pausado.
-- O tempo continua correndo fora do app; um triângulo verde aparece no menu.
+- O app abre na lista: projetos em andamento, "Sem projeto" e "+ Novo projeto". O destaque segue o `id` do projeto, porque a lista pode mudar de ordem ao ser atualizada.
+- No cronômetro, OK inicia e pausa, segurar OK guarda, segurar VOLTA apaga (só pausado), VOLTA abre a lista e FIM (K1) pede para concluir o projeto.
+- Se o projeto da parte aberta saiu da lista no site, o app abre direto no cronômetro, para a parte não ficar sem acesso.
+- A pergunta do cronômetro esquecido é desenhada por `perguntaManter()`, no `.ino`, e cobre qualquer app. Com ou sem resposta, termina no cronômetro.
+- `arte/telas.png` mostra as telas. Atualizar com `testes/telas/fotos/folha.png` quando uma tela mudar.
+
+## Projetos e cronômetro (`trabalho.h`)
+
+- "Parte" é um período cronometrado. Cada parte pertence a um projeto ou fica em "Sem projeto".
+- As telas chamam as funções de `trabalho.h` e redesenham quando `trabVersao()` muda. Uma ação que devolve `false` não mudou nada, e `trabAviso()` traz o motivo.
 - O tempo é gravado a cada minuto. Se faltar energia, volta pausado e perde no máximo o último minuto.
-- Preferences `cronometro`: `id` e `ms` da sessão atual, e `fila` com uma linha `uuid,segundos[,fim]` por sessão (máximo de 40).
-- Uma sessão pausa sozinha ao chegar em 24 horas, o limite do contrato.
+- Uma parte pausa sozinha ao chegar em 24 horas, o limite do contrato.
+- Depois de 1 hora sem toque com o tempo correndo, `trabPergunta()` fica verdadeira. Sem resposta em 10 minutos, o tempo pausa e nada é apagado.
+- Total mostrado = total do site + partes na fila + parte atual.
 
-## Site
+Preferences:
 
-- No app Sync, a pessoa digita o código de 4 dígitos. Depois disso o envio é automático, uma sessão por vez, sempre que houver Wi-Fi.
-- Uma sessão só sai da fila quando o site confirma o `id` dela. Após uma falha, a nova tentativa espera de 30 s a 16 min.
-- Uma sessão recusada com `400` sai da fila; só a última fica guardada, em `recusada`.
-- Preferences `site`: `token` e `recusada`.
+| Espaço | Conteúdo |
+| --- | --- |
+| `cronometro` | `id`, `ms` e `fim` da parte atual; `proj`, o projeto escolhido; `novo`, o contador de nomes |
+| `fila` | uma chave por parte (`0` a `39`): `uuid,segundos,fim,projeto` |
+| `projetos` | uma chave por projeto (`0` a `29`): `uuid,segundos,marcas,nome` |
+| `site` | `token` e `recusada`, a última parte recusada com `400` |
+
+- Nas marcas, `c` = falta criar no site, `f` = falta concluir no site, `s` = saiu da lista do site com a parte ainda aberta.
+- Até a versão 0.6.2, a fila era um texto só em `cronometro/fila`. `filaMigrar()` converte na primeira vez que a versão nova liga. Não remover.
+- Ao mudar uma gravação, pensar no que acontece se a energia cair entre duas delas. O teste "energia caindo em qualquer gravação" confere isso.
+
+## Sincronia (`sincronia.h`)
+
+- No app Sync, a pessoa digita o código de 4 dígitos. Depois disso o envio é automático, um pedido por vez, sempre que houver Wi-Fi.
+- Um item só sai da fila quando o site confirma o `id` dele. Após uma falha, a nova tentativa espera de 30 s a 16 min.
+- A parte que falhou é sempre a próxima a ser enviada. Se outra fosse antes, o total devolvido poderia já incluir a que falhou.
+
+## Testes
+
+- `testes/rodar.sh` testa a lógica no computador, contra um site simulado e uma memória que pode encher ou perder energia. Precisa de `g++` com C++20.
+- Cada caso de `testes/logica/testes.cpp` diz quais UC e RN cobre. Um caso novo de uso precisa de um teste.
+- `testes/telas/rodar.sh` roda o sketch inteiro com a Adafruit GFX verdadeira e um site falso. `conferir.cpp` percorre cada caso de uso pelos botões, e `aleatorio.cpp` aperta tudo ao acaso. Os dois acusam letra fora da tela e painel diferente da memória. As fotos ficam em `testes/telas/fotos/`.
+- O GitHub roda os testes e compila o programa em cada pull request que altera `assistente/`.
 
 ## Compilação
 
-Conferido com o pacote ESP32 3.3.12, placa "ESP32 Dev Module". O programa tem cerca de 1,36 MB e não cabe na partição padrão (1,31 MB). Na Arduino IDE, usar Ferramentas > Partition Scheme > "Minimal SPIFFS (1.9MB APP with OTA/128KB SPIFFS)". As Preferences ficam na mesma posição, então o Wi-Fi salvo não se perde.
+Conferido com o pacote ESP32 3.3.12, placa "ESP32 Dev Module". O programa tem cerca de 1,40 MB e não cabe na partição padrão (1,31 MB). Na Arduino IDE, usar Ferramentas > Partition Scheme > "Minimal SPIFFS (1.9MB APP with OTA/128KB SPIFFS)". As Preferences ficam na mesma posição, então o Wi-Fi salvo não se perde.
 
-## Contrato com a web
+## Contrato com a web (versão 2)
 
-O aparelho cronometra o trabalho; no site, a pessoa escolhe as sessões e o total preenche o tempo da calculadora. O cálculo de preço continua só na web, e o aparelho nunca acessa o Supabase nem recebe chaves dele.
+O aparelho cronometra o trabalho, e o site guarda os projetos e o tempo oficial de cada um. O cálculo de preço continua só na web, e o aparelho nunca acessa o Supabase nem recebe chaves dele.
 
 Endereço: `https://bem-feitinho.vercel.app`, sempre HTTPS com certificado validado. Corpo e resposta em JSON. Erros devolvem `{"erro": "<codigo>"}`.
+
+Todos os pedidos, menos o de parear, levam `Authorization: Bearer <token>`. As respostas abaixo valem para todos eles:
+
+| Resposta | Significado | O que o aparelho faz |
+| --- | --- | --- |
+| `400` `requisicao_invalida` | dados inválidos | não reenvia este item |
+| `401` `token_invalido` | aparelho desconectado no site | mantém as filas e a lista, e pede novo pareamento |
+| `500`, resposta desconhecida ou sem rede | falha temporária | mantém nas filas e tenta depois |
 
 ### Parear
 
@@ -92,24 +131,85 @@ Endereço: `https://bem-feitinho.vercel.app`, sempre HTTPS com certificado valid
 - `404` `codigo_invalido`: código errado, vencido ou já usado. Pedir outro no site.
 - `500` `erro_interno`: gerar outro código no site e tentar de novo.
 
-### Enviar uma sessão
+### Listar projetos
 
-`POST /api/dispositivo/sessoes`, com `Authorization: Bearer <token>`
+`GET /api/dispositivo/projetos`
+
+`200`:
 
 ```json
-{"id": "7b0c6c1e-6c55-4a53-9c39-2f3f5d1f8f0e", "segundos": 2700, "fim": 1798397297}
+{"projetos": [{"id": "0d5f3c52-8a53-4a0e-9a55-1f6f0c3b7a11", "nome": "Manta azul", "segundos": 16200}]}
+```
+
+- Só projetos de crochê em andamento, no máximo 20, começando pelo usado mais recentemente. Sem projetos, a lista vem vazia.
+- "Usado" é o mais recente entre a última parte, a criação e a reabertura.
+- Cada projeto traz só estes três campos, nesta ordem (RN-07).
+- `nome`: o **site** já envia pronto para a tela. Só ASCII de 0x20 a 0x7E, sem `"` nem `\`, sem acentos ("Croche"), com 1 a 30 caracteres. Se não sobrar nada (só emojis, por exemplo), envia `Projeto`. O nome completo continua no site.
+- `segundos`: total oficial, a soma de todas as partes gravadas no site. Inteiro, 0 ou mais.
+
+### Criar um projeto
+
+`POST /api/dispositivo/projetos`
+
+```json
+{"id": "0d5f3c52-8a53-4a0e-9a55-1f6f0c3b7a11", "nome": "Projeto novo 3"}
+```
+
+- `id`: UUID criado no aparelho. Vale como identificador definitivo do projeto.
+- `nome`: temporário, de 1 a 30 caracteres. O aparelho usa `Projeto novo N`, com um contador guardado em Preferences. Não depende do relógio nem do teclado. A pessoa muda o nome no site.
+- O projeto nasce em andamento e do tipo crochê.
+- `201` `{"id": "..."}`: criado. Apaga da fila.
+- `200` `{"id": "..."}`: já existia. O site não altera nada, para não desfazer um nome editado. Apaga da fila.
+
+### Concluir um projeto
+
+`POST /api/dispositivo/projetos/concluir`
+
+```json
+{"id": "0d5f3c52-8a53-4a0e-9a55-1f6f0c3b7a11"}
+```
+
+- `200` `{"id": "..."}`: concluído, ou já estava. Apaga da fila.
+- `404` `projeto_inexistente`: excluído no site. Apaga da fila.
+
+### Enviar uma parte (sessão)
+
+`POST /api/dispositivo/sessoes`
+
+```json
+{"id": "7b0c6c1e-6c55-4a53-9c39-2f3f5d1f8f0e", "segundos": 2700, "fim": 1798397297, "projeto": "0d5f3c52-8a53-4a0e-9a55-1f6f0c3b7a11"}
 ```
 
 - `id`: UUID criado no aparelho.
 - `segundos`: inteiro de 1 a 86400.
 - `fim`: opcional. Fim da sessão em segundos Unix (UTC). Enviar só se o relógio já foi acertado por NTP. Sem ele, o site mostra a hora em que recebeu.
+- `projeto`: opcional. Sem ele, a parte fica em "Sem projeto". Um aparelho com a versão antiga continua funcionando.
+- O campo `projeto` nunca causa erro. Se o projeto não existe, foi excluído, é de outra conta ou o valor é inválido, o site grava a parte em "Sem projeto" (RN-04). Se está concluído, a parte entra no total dele.
 
-| Resposta | Significado | O que o aparelho faz |
-| --- | --- | --- |
-| `201` `{"id": "..."}` | gravada | apaga da fila |
-| `200` `{"id": "..."}` | esse `id` já existia; vale o primeiro envio | apaga da fila |
-| `400` `requisicao_invalida` | dados inválidos | não reenvia |
-| `401` `token_invalido` | aparelho desconectado no site | mantém a fila e pede novo pareamento |
-| `500` ou sem rede | falha temporária | mantém na fila e tenta depois |
+`201` (gravada) ou `200` (esse `id` já existia; vale o primeiro envio):
+
+```json
+{"id": "7b0c6c1e-6c55-4a53-9c39-2f3f5d1f8f0e", "projeto": "0d5f3c52-8a53-4a0e-9a55-1f6f0c3b7a11", "total": 18900}
+```
+
+- `projeto`: onde a parte está agora no site, ou `null` em "Sem projeto".
+- `total`: total oficial desse projeto, já com esta parte, ou `null`.
+- O aparelho troca o total guardado do projeto por `total` e apaga a parte da fila. Ele nunca soma por conta própria uma parte já confirmada.
 
 Uma sessão por requisição.
+
+### Ordem dos envios
+
+O aparelho faz um pedido por vez, sempre nesta ordem:
+
+1. criações de projeto na fila;
+2. partes na fila;
+3. conclusões na fila;
+4. com as três filas vazias, a lista de projetos.
+
+Assim, uma parte nunca chega antes do projeto dela. A lista só é trocada com as filas vazias, então nenhuma parte é contada duas vezes (RN-03) e um projeto recém-criado ou recém-concluído não some nem volta.
+
+- Se uma fila receber algo enquanto a lista está sendo pedida, a resposta da lista é descartada e pedida de novo depois.
+- Total na tela = total guardado do site + partes na fila deste projeto + parte atual.
+- Se o projeto da parte atual sair da lista (concluído ou excluído no site), a parte continua com o mesmo `projeto` e o nome continua na tela até ela ser guardada.
+- Uma resposta de lista incompleta ou ilegível não apaga a lista guardada.

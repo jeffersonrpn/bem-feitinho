@@ -8,7 +8,8 @@ export type WorkSession = {
 };
 
 export function formatDuration(seconds: number) {
-  const totalMinutes = Math.max(1, Math.round(seconds / 60));
+  // A short part still shows as one minute, but an empty total does not.
+  const totalMinutes = seconds > 0 ? Math.max(1, Math.round(seconds / 60)) : 0;
   const hours = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
 
@@ -19,19 +20,37 @@ export function formatDuration(seconds: number) {
   return minutes === 0 ? `${hours} h` : `${hours} h ${minutes} min`;
 }
 
-/** Converts timed sessions into the values of the calculator's time fields. */
+export const MAX_PART_SECONDS = 86_400;
+
+/** Reads a duration typed as hours and minutes. Null means it is not valid. */
+export function parseDuration(hours: string, minutes: string) {
+  const parsedHours = Number(hours || 0);
+  const parsedMinutes = Number(minutes || 0);
+  const seconds = parsedHours * 3600 + parsedMinutes * 60;
+
+  return Number.isInteger(parsedHours) &&
+    Number.isInteger(parsedMinutes) &&
+    parsedHours >= 0 &&
+    parsedMinutes >= 0 &&
+    seconds > 0 &&
+    seconds <= MAX_PART_SECONDS
+    ? seconds
+    : null;
+}
+
+export type WorkTime = {
+  totalSeconds: number;
+  partCount: number;
+};
+
+/** Converts timed work into the values of the calculator's time fields. */
 export function getWorkTimeValues(
   config: WorkTimeConfig,
-  sessions: Pick<WorkSession, "seconds">[],
+  { totalSeconds, partCount }: WorkTime,
 ): Record<string, number> {
-  if (sessions.length === 0) {
+  if (partCount === 0) {
     return {};
   }
-
-  const totalSeconds = sessions.reduce(
-    (total, session) => total + session.seconds,
-    0,
-  );
 
   if (config.type === "total") {
     // The field is shown in whole minutes and stored in hours.
@@ -41,13 +60,26 @@ export function getWorkTimeValues(
   }
 
   // The field only accepts half-hour steps, starting at half an hour.
-  const averageHours = totalSeconds / sessions.length / 3600;
+  const averageHours = totalSeconds / partCount / 3600;
 
   return {
-    [config.sessionsField]: sessions.length,
+    [config.sessionsField]: partCount,
     [config.hoursPerSessionField]: Math.max(
       0.5,
       Math.round(averageHours * 2) / 2,
     ),
   };
+}
+
+/** The work time that a price was calculated with, if it is known. */
+export function getPricedSeconds(
+  config: WorkTimeConfig,
+  input: Record<string, unknown>,
+) {
+  const hours = config.type === "total"
+    ? Number(input[config.hoursField])
+    : Number(input[config.sessionsField]) *
+      Number(input[config.hoursPerSessionField]);
+
+  return Number.isFinite(hours) ? Math.round(hours * 3600) : undefined;
 }

@@ -39,7 +39,7 @@ export function DeleteCalculationButton({
         setIsDialogOpen(false);
         router.refresh();
       } catch {
-        setError("Não foi possível remover o projeto. Tente novamente.");
+        setError("Não foi possível remover o cálculo. Tente novamente.");
       }
     });
   }
@@ -70,7 +70,7 @@ export function DeleteCalculationButton({
         aria-describedby="delete-calculation-description"
       >
         <DialogTitle id="delete-calculation-title">
-          Remover projeto?
+          Remover cálculo?
         </DialogTitle>
         <DialogContent>
           <DialogContentText id="delete-calculation-description">

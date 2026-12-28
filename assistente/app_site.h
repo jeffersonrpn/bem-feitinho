@@ -1,35 +1,19 @@
-// Ligação com o site: pareamento e envio das sessões do cronômetro
+// Tela Sync. O pareamento e os envios ficam em sincronia.h
 #pragma once
-#include <WiFi.h>
-#include <Preferences.h>
 #include "ui.h"
-#include "api.h"
-#include "app_cronometro.h"
+#include "sincronia.h"
 
 enum TelaSite { SITE_STATUS, SITE_CODIGO, SITE_ESPERA, SITE_AVISO };
-enum SitePedido { PED_NENHUM, PED_PAREAR, PED_SESSAO };
 TelaSite siteTela = SITE_STATUS;
-SitePedido sitePedido = PED_NENHUM;
-Preferences sitePrefs;
-String siteToken;
-String siteEnviando;      // uuid da sessão no pedido atual
-bool siteParear = false;  // código digitado, esperando a vez
-bool siteMudou = false;   // algo na tela de status mudou
-bool siteFalhou = false;
+unsigned int siteVersao = 0;
 const int SITE_DIGITOS = 4;  // tamanho do código de pareamento
 char siteCodigo[SITE_DIGITOS + 1];
 int siteDigito = 0;
-unsigned long siteFalha = 0, siteEspera = 0;  // nova tentativa após uma falha
 const char* siteLinha1 = "";
 const char* siteLinha2 = "";
 uint16_t siteCor = TINTA;
 unsigned long siteQuadro = 0;
-
-void siteIniciar() {
-  sitePrefs.begin("site", false);
-  siteToken = sitePrefs.getString("token", "");
-  configTime(0, 0, "pool.ntp.org", "time.google.com");  // UTC, para o campo "fim"
-}
+TelaSite siteDesenhada = SITE_STATUS;
 
 // ---------- Telas ----------
 // O visor do gato projeta um feixe com o alvo; o sinal no centro mostra o estado
@@ -61,8 +45,9 @@ void siteCena(char sinal, uint16_t cor, bool animado) {
   tft.setTextColor(TINTA);
 }
 void siteDesenhar() {
-  siteMudou = false;
+  siteVersao = trabVersao();
   siteQuadro = millis() / 300;
+  siteDesenhada = siteTela;
   if (siteTela == SITE_AVISO) {
     siteCena(siteCor == VERDE ? 'v' : '!', siteCor, false);
     tft.setTextColor(siteCor);
@@ -88,11 +73,9 @@ void siteDesenhar() {
     tft.setTextSize(1);
     rodape("-", "VOLTA", "OK", "+");
   } else {
-    unsigned long total;
     char l[24];
-    bool pareado = siteToken.length() > 0, enviando = sitePedido == PED_SESSAO;
-    int n = cronQuantas(&total);
-    bool falhou = siteFalhou && n && !enviando;
+    bool pareado = sincPareado(), enviando = sincEnviando(), falhou = sincFalhou();
+    int n = filaQuantas();
     uint16_t cor = enviando ? AZUL : pareado && !falhou ? VERDE : AMBAR;
     siteCena(!pareado ? '?' : falhou ? '!' : 'v', cor, enviando);
     tft.setTextColor(cor);
@@ -110,78 +93,22 @@ void siteAviso(const char* l1, const char* l2, uint16_t cor) {
   siteLinha2 = l2;
   siteCor = cor;
   siteTela = SITE_AVISO;
-  siteMudou = true;
 }
-void siteEntrar() { siteDesenhar(); }
 
-// ---------- Respostas ----------
-void siteTentarJa() { siteFalhou = false; siteEspera = 0; }
-
-void siteRespostaParear() {
-  String token = apiCampo("token"), erro = apiCampo("erro");
-  if (apiStatus == 201 && token.length()) {
-    siteToken = token;
-    siteTentarJa();
-    if (sitePrefs.putString("token", token) > 0) siteAviso("Pareado!", "Envio automatico", VERDE);
-    else siteAviso("Pareado!", "Mas nao foi salvo", AMBAR);
-  } else if (erro == "codigo_invalido" || erro == "requisicao_invalida")
-    siteAviso("Codigo invalido", "Gere outro no site", VERMELHO);
-  else if (apiStatus < 0) siteAviso("Sem conexao", "Tente de novo", VERMELHO);
+// Mostra o resultado do pareamento quando ele chega
+void siteResultado() {
+  SincPareamento r = sincResultado();
+  if (r == PAREAR_NADA || r == PAREAR_ESPERA) return;
+  // Não interrompe quem já está digitando um código novo
+  if (r == PAREAR_DESFEITO && siteTela != SITE_STATUS) return;
+  if (r == PAREAR_OK) siteAviso("Pareado!", "Envio automatico", VERDE);
+  else if (r == PAREAR_NAO_SALVO) siteAviso("Pareado!", "Mas nao foi salvo", AMBAR);
+  else if (r == PAREAR_SEM_WIFI) siteAviso("Sem Wi-Fi", "Veja em Ajustes", VERMELHO);
+  else if (r == PAREAR_CODIGO_INVALIDO) siteAviso("Codigo invalido", "Gere outro no site", VERMELHO);
+  else if (r == PAREAR_SEM_CONEXAO) siteAviso("Sem conexao", "Tente de novo", VERMELHO);
+  else if (r == PAREAR_DESFEITO) siteAviso("Pareamento desfeito", "Pareie de novo", AMBAR);
   else siteAviso("Falha no site", "Gere outro codigo", VERMELHO);
-}
-void siteRespostaSessao() {
-  String erro = apiCampo("erro");
-  // Confere o corpo: só apaga a sessão se o site confirmou este id
-  if ((apiStatus == 201 || apiStatus == 200) && apiCampo("id") == siteEnviando) {
-    cronRemover(siteEnviando);
-    siteTentarJa();
-  } else if (apiStatus == 400 && erro == "requisicao_invalida") {
-    // Não adianta reenviar: guarda a última recusada à parte e segue a fila
-    sitePrefs.putString("recusada", cronPrimeira());
-    cronRemover(siteEnviando);
-    siteTentarJa();
-  } else if (apiStatus == 401 && erro == "token_invalido") {
-    siteToken = "";
-    sitePrefs.remove("token");
-    // Não interrompe quem já está digitando ou enviando um código novo
-    if (siteTela == SITE_STATUS) siteAviso("Pareamento desfeito", "Pareie de novo", AMBAR);
-  } else {
-    // 30 s, 1 min, 2 min... até 16 min
-    siteEspera = siteEspera == 0 ? 30000 : siteEspera < 960000 ? siteEspera * 2 : siteEspera;
-    siteFalha = millis();
-    siteFalhou = true;
-  }
-}
-
-// Chamado sempre no loop: trata a resposta e inicia o próximo pedido
-void siteManter() {
-  if (apiEstado == API_OCUPADA) return;
-  if (apiEstado == API_PRONTA) {
-    if (sitePedido == PED_PAREAR) siteRespostaParear();
-    else if (sitePedido == PED_SESSAO) siteRespostaSessao();
-    sitePedido = PED_NENHUM;
-    siteMudou = true;
-    apiEstado = API_LIVRE;
-  }
-  bool on = WiFi.status() == WL_CONNECTED;
-  if (siteParear) {
-    siteParear = false;
-    if (!on) { siteAviso("Sem Wi-Fi", "Veja em Ajustes", VERMELHO); return; }
-    sitePedido = PED_PAREAR;
-    apiEnviar("/api/dispositivo/parear", "{\"codigo\":\"" + String(siteCodigo) + "\"}", "");
-    return;
-  }
-  if (!on || !siteToken.length() || !cronFila.length()) return;
-  if (siteFalhou && millis() - siteFalha < siteEspera) return;
-  // Linha da fila: uuid,segundos[,fim]
-  String s = cronPrimeira();
-  int v = s.indexOf(','), f = s.indexOf(',', v + 1);
-  siteEnviando = s.substring(0, v);
-  String corpo = "{\"id\":\"" + siteEnviando + "\",\"segundos\":" + s.substring(v + 1, f < 0 ? s.length() : f);
-  if (f >= 0) corpo += ",\"fim\":" + s.substring(f + 1);
-  sitePedido = PED_SESSAO;
-  siteMudou = true;
-  apiEnviar("/api/dispositivo/sessoes", corpo + "}", siteToken);
+  sincVisto();
 }
 
 // ---------- Botões ----------
@@ -190,6 +117,10 @@ void siteAbrirCodigo() {
   siteCodigo[SITE_DIGITOS] = 0;
   siteDigito = 0;
   siteTela = SITE_CODIGO;
+}
+void siteEntrar() {
+  siteResultado();
+  siteDesenhar();
 }
 // Retorna false para sair do app; um pareamento em andamento continua fora dele
 bool siteEvento(Evento e) {
@@ -205,16 +136,17 @@ bool siteEvento(Evento e) {
       if (e.longo || siteDigito == 0) siteTela = SITE_STATUS;
       else siteDigito--;
     } else if (siteDigito < SITE_DIGITOS - 1) siteDigito++;
-    else { siteParear = true; siteTela = SITE_ESPERA; }
+    else { sincParear(siteCodigo); siteTela = SITE_ESPERA; }
   } else {
     if (e.b == VOLTAR) return false;
     if (e.b != CONFIRMAR) return true;
-    if (e.longo || !siteToken.length()) siteAbrirCodigo();
-    else siteTentarJa();
+    if (e.longo || !sincPareado()) siteAbrirCodigo();
+    else sincAgora();
   }
   siteDesenhar();
   return true;
 }
 void siteAtualizar() {
-  if (siteMudou || millis() / 300 != siteQuadro) siteDesenhar();
+  siteResultado();
+  if (trabVersao() != siteVersao || siteTela != siteDesenhada || millis() / 300 != siteQuadro) siteDesenhar();
 }

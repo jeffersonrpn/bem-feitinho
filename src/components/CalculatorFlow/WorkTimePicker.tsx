@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
 import TimerRoundedIcon from "@mui/icons-material/TimerRounded";
 import {
@@ -8,6 +8,7 @@ import {
   Box,
   Button,
   Checkbox,
+  Chip,
   Dialog,
   DialogActions,
   DialogContent,
@@ -18,27 +19,40 @@ import {
   Typography,
 } from "@mui/material";
 
-import { deleteWorkSession, getWorkSessions } from "@/app/actions/assistant";
+import {
+  getCalculatorProjects,
+  type CalculatorProject,
+} from "@/app/actions/projects";
+import { deleteWorkSession, getWorkSessions } from "@/app/actions/work-sessions";
 import type { WorkTimeConfig } from "@/domain/calculators/types";
 import {
   formatDuration,
   getWorkTimeValues,
   type WorkSession,
 } from "@/domain/calculators/work-time";
+import { formatDateTime } from "@/lib/format";
+
+export type LinkedProject = { id: string; name: string };
 
 type WorkTimePickerProps = {
+  calculatorId: string;
   config: WorkTimeConfig;
-  onApply: (values: Record<string, number>) => void;
+  initialProjectId?: string;
+  /** The project that the calculation will be linked to. */
+  project?: LinkedProject;
+  onApply: (values: Record<string, number>, project?: LinkedProject) => void;
+  onUnlink: () => void;
 };
 
-function formatEndedAt(endedAt: string) {
-  return new Intl.DateTimeFormat("pt-BR", {
-    dateStyle: "short",
-    timeStyle: "short",
-  }).format(new Date(endedAt));
-}
-
-export function WorkTimePicker({ config, onApply }: WorkTimePickerProps) {
+export function WorkTimePicker({
+  calculatorId,
+  config,
+  initialProjectId,
+  project,
+  onApply,
+  onUnlink,
+}: WorkTimePickerProps) {
+  const [projects, setProjects] = useState<CalculatorProject[]>([]);
   const [sessions, setSessions] = useState<WorkSession[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [isOpen, setIsOpen] = useState(false);
@@ -46,12 +60,30 @@ export function WorkTimePicker({ config, onApply }: WorkTimePickerProps) {
   const [removingId, setRemovingId] = useState<string>();
   const [removeError, setRemoveError] = useState<string>();
 
+  const applyProject = useEffectEvent((chosen: CalculatorProject) => {
+    onApply(getWorkTimeValues(config, chosen), {
+      id: chosen.id,
+      name: chosen.name,
+    });
+  });
+
   useEffect(() => {
     let isCurrent = true;
 
-    getWorkSessions()
-      .then((loaded) => {
-        if (isCurrent) setSessions(loaded);
+    Promise.all([
+      getCalculatorProjects(calculatorId, initialProjectId),
+      getWorkSessions(),
+    ])
+      .then(([loadedProjects, loadedSessions]) => {
+        if (!isCurrent) return;
+
+        setProjects(loadedProjects);
+        setSessions(loadedSessions);
+
+        const initialProject = loadedProjects.find(
+          (item) => item.id === initialProjectId,
+        );
+        if (initialProject) applyProject(initialProject);
       })
       .catch(() => {
         if (isCurrent) setLoadFailed(true);
@@ -60,18 +92,18 @@ export function WorkTimePicker({ config, onApply }: WorkTimePickerProps) {
     return () => {
       isCurrent = false;
     };
-  }, []);
+  }, [calculatorId, initialProjectId]);
 
   if (loadFailed) {
     return (
       <Typography variant="caption" color="text.secondary">
-        Não foi possível carregar os tempos do assistente.
+        Não foi possível carregar os tempos cronometrados.
       </Typography>
     );
   }
 
   // Most people have no device, so the option only shows up when it is useful.
-  if (sessions.length === 0 && !isOpen) {
+  if (projects.length === 0 && sessions.length === 0 && !isOpen) {
     return null;
   }
 
@@ -116,8 +148,15 @@ export function WorkTimePicker({ config, onApply }: WorkTimePickerProps) {
         startIcon={<TimerRoundedIcon />}
         onClick={() => setIsOpen(true)}
       >
-        Usar tempo do assistente
+        Usar tempo cronometrado
       </Button>
+      {project && (
+        <Chip
+          label={`Projeto: ${project.name}`}
+          onDelete={onUnlink}
+          sx={{ alignSelf: "flex-start", maxWidth: "100%" }}
+        />
+      )}
 
       <Dialog
         open={isOpen}
@@ -126,17 +165,56 @@ export function WorkTimePicker({ config, onApply }: WorkTimePickerProps) {
         maxWidth="xs"
         aria-labelledby="work-time-title"
       >
-        <DialogTitle id="work-time-title">Tempo do assistente</DialogTitle>
+        <DialogTitle id="work-time-title">Tempo cronometrado</DialogTitle>
         <DialogContent>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-            {sessions.length === 0
-              ? "Nenhum tempo registrado."
-              : "Escolha as sessões deste projeto."}
-          </Typography>
+          {projects.length > 0 && (
+            <Stack spacing={1} sx={{ mb: 2 }}>
+              <Typography variant="body2" color="text.secondary">
+                Use o total de um projeto:
+              </Typography>
+              {projects.map((item) => (
+                <Button
+                  key={item.id}
+                  type="button"
+                  variant="outlined"
+                  sx={{ justifyContent: "space-between", gap: 1 }}
+                  onClick={() => {
+                    onApply(getWorkTimeValues(config, item), {
+                      id: item.id,
+                      name: item.name,
+                    });
+                    setIsOpen(false);
+                  }}
+                >
+                  <Box
+                    component="span"
+                    sx={{ textAlign: "left", overflowWrap: "anywhere", minWidth: 0 }}
+                  >
+                    {item.name}
+                  </Box>
+                  <Box component="span" sx={{ flexShrink: 0 }}>
+                    {formatDuration(item.totalSeconds)}
+                  </Box>
+                </Button>
+              ))}
+            </Stack>
+          )}
+          {sessions.length > 0 && (
+            <Typography variant="body2" color="text.secondary">
+              {projects.length > 0
+                ? "Ou some partes sem projeto:"
+                : "Escolha as partes deste trabalho:"}
+            </Typography>
+          )}
+          {projects.length === 0 && sessions.length === 0 && (
+            <Typography variant="body2" color="text.secondary">
+              Nenhum tempo registrado.
+            </Typography>
+          )}
           <Stack>
             {sessions.map((session) => {
               const duration = formatDuration(session.seconds);
-              const endedAt = formatEndedAt(session.endedAt);
+              const endedAt = formatDateTime(session.endedAt);
 
               return (
                 <Box
@@ -170,7 +248,7 @@ export function WorkTimePicker({ config, onApply }: WorkTimePickerProps) {
                     }
                   />
                   <IconButton
-                    aria-label={`Remover sessão de ${duration}, ${endedAt}`}
+                    aria-label={`Remover parte de ${duration}, ${endedAt}`}
                     size="small"
                     disabled={removingId !== undefined}
                     onClick={() => void handleRemove(session.id)}
@@ -206,7 +284,12 @@ export function WorkTimePicker({ config, onApply }: WorkTimePickerProps) {
             variant="contained"
             disabled={selectedSessions.length === 0}
             onClick={() => {
-              onApply(getWorkTimeValues(config, selectedSessions));
+              onApply(
+                getWorkTimeValues(config, {
+                  totalSeconds: selectedSeconds,
+                  partCount: selectedSessions.length,
+                }),
+              );
               setIsOpen(false);
             }}
           >

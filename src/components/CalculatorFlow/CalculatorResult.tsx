@@ -24,6 +24,8 @@ import type {
   PricingResult,
 } from "@/domain/calculators/types";
 
+import type { LinkedProject } from "./WorkTimePicker";
+
 function formatMoney(
   cents: number,
 ) {
@@ -38,6 +40,7 @@ function formatMoney(
 
 type CalculatorResultProps = {
   result: PricingResult;
+  project?: LinkedProject;
   adjustedTotal?: number | null;
   onAdjustedTotalChange?: (value?: number) => void;
   onSave: (projectName: string) => Promise<boolean>;
@@ -47,6 +50,7 @@ type CalculatorResultProps = {
 
 export function CalculatorResult({
   result,
+  project,
   adjustedTotal,
   onAdjustedTotalChange,
   onSave,
@@ -56,7 +60,7 @@ export function CalculatorResult({
   const [localEditedTotal, setLocalEditedTotal] = useState(
     String(result.total / 100),
   );
-  const [projectName, setProjectName] = useState("");
+  const [projectName, setProjectName] = useState(project?.name ?? "");
   const [projectNameError, setProjectNameError] = useState<string>();
   const [isProjectDialogOpen, setIsProjectDialogOpen] = useState(false);
   const {
@@ -181,11 +185,11 @@ export function CalculatorResult({
         {saveStatus === "saved" && (
           <Button
             component={Link}
-            href="/historico"
+            href={project ? `/projetos/${project.id}` : "/historico"}
             fullWidth
             sx={{ mt: 1 }}
           >
-            Ver histórico
+            {project ? "Ver projeto" : "Ver histórico"}
           </Button>
         )}
 

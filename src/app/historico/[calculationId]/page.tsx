@@ -15,6 +15,7 @@ import type {
   CalculatorField,
   PricingResult,
 } from "@/domain/calculators/types";
+import { CreateFromCalculationButton } from "@/components/Projects/CreateFromCalculationButton";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -22,6 +23,7 @@ export const dynamic = "force-dynamic";
 type CalculationDetail = {
   id: string;
   project_name: string;
+  project_id: string | null;
   calculator_id: string;
   input_snapshot: Record<string, unknown>;
   adjusted_total: number;
@@ -125,7 +127,7 @@ export default async function ProjectDetailPage({
   const { data, error } = await supabase
     .from("calculations")
     .select(
-      "id, project_name, calculator_id, input_snapshot, adjusted_total, price_source, created_at, result_snapshot",
+      "id, project_name, project_id, calculator_id, input_snapshot, adjusted_total, price_source, created_at, result_snapshot",
     )
     .eq("id", calculationId)
     .single();
@@ -174,6 +176,14 @@ export default async function ProjectDetailPage({
             }).format(new Date(calculation.created_at))}
           </Typography>
         </div>
+
+        {calculation.project_id ? (
+          <Button href={`/projetos/${calculation.project_id}`} variant="outlined">
+            Ver o projeto deste cálculo
+          </Button>
+        ) : (
+          <CreateFromCalculationButton calculationId={calculation.id} />
+        )}
 
         {calculation.result_snapshot.contextScore?.status === "available" && (
           <Stack spacing={0.25}>

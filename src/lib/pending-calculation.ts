@@ -6,4 +6,5 @@ export type PendingCalculation = {
   adjustedTotal: number;
   priceSource: "manual" | "calculator";
   projectName: string;
+  projectId?: string;
 };

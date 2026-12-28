@@ -18,6 +18,9 @@ import type {
 } from "@/domain/calculators/types";
 
 import {
+  FOREIGN_KEY_VIOLATION,
+} from "@/lib/supabase/errors";
+import {
   createSupabaseServerClient,
 } from "@/lib/supabase/server";
 
@@ -172,6 +175,7 @@ export async function saveCalculation(
   adjustedTotal: number,
   projectName: string,
   priceSource: PriceSource = "calculator",
+  projectId: string | null = null,
 ) {
   if (priceSource !== "manual" && priceSource !== "calculator") {
     throw new Error("Origem do preço inválida.");
@@ -206,7 +210,7 @@ export async function saveCalculation(
     throw new Error("Calculadora não encontrada.");
   }
 
-  const { data, error } = await supabase
+  const insertCalculation = (linkedProjectId: string | null) => supabase
     .from("calculations")
     .insert({
       user_id: user.id,
@@ -221,9 +225,17 @@ export async function saveCalculation(
       adjusted_total: adjustedTotalInCents,
       price_source: priceSource,
       currency: "BRL",
+      project_id: linkedProjectId,
     })
     .select("id")
     .single();
+
+  let { data, error } = await insertCalculation(projectId);
+
+  // The project was deleted meanwhile: the calculation is still worth saving.
+  if (error?.code === FOREIGN_KEY_VIOLATION) {
+    ({ data, error } = await insertCalculation(null));
+  }
 
   if (error) {
     throw new Error("Não foi possível salvar o cálculo.");

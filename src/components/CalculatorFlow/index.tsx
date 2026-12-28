@@ -5,7 +5,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   Box,
   Button,
@@ -49,6 +49,8 @@ import {
   CalculatorSelector,
 } from "./CalculatorSelector";
 
+import type { LinkedProject } from "./WorkTimePicker";
+
 type CalculatorFlowProps = {
   calculators: CalculatorConfig[];
 };
@@ -58,6 +60,7 @@ type StoredCalculatorFlow = {
   values: Record<string, unknown>;
   result: PricingResult;
   adjustedTotal?: number | null;
+  project?: LinkedProject;
 };
 
 const CALCULATOR_FLOW_STATE_KEY = "bem-feitinho:calculator-flow";
@@ -116,6 +119,7 @@ export function CalculatorFlow({
     useState<number | null>();
   const [formValues, setFormValues] =
     useState<Record<string, unknown>>();
+  const [project, setProject] = useState<LinkedProject>();
   const [saveStatus, setSaveStatus] =
     useState<"saving" | "saved">();
   const [saveError, setSaveError] =
@@ -128,6 +132,7 @@ export function CalculatorFlow({
 
   const pathname = usePathname();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const routeParts = pathname.split("/").filter(Boolean);
   const routeCalculatorSegment =
     routeParts[0] === "calculadora" ? routeParts[1] : undefined;
@@ -200,6 +205,7 @@ export function CalculatorFlow({
     : undefined;
   const currentResult = result ?? restoredFlow?.result;
   const currentFormValues = formValues ?? restoredFlow?.values;
+  const currentProject = result ? project : restoredFlow?.project;
   const currentAdjustedTotal = result
     ? adjustedTotal
     : restoredFlow?.adjustedTotal;
@@ -274,6 +280,7 @@ export function CalculatorFlow({
           pending.adjustedTotal,
           pending.projectName ?? "Projeto sem nome",
           pending.priceSource ?? "calculator",
+          pending.projectId,
         );
 
         setSaveStatus("saved");
@@ -294,6 +301,7 @@ export function CalculatorFlow({
 
   async function handleFormSubmit(
     values: Record<string, unknown>,
+    linkedProject?: LinkedProject,
   ) {
     if (!selectedCalculator) {
       return;
@@ -306,6 +314,7 @@ export function CalculatorFlow({
 
     setResult(calculated);
     setFormValues(values);
+    setProject(linkedProject);
     setAdjustedTotal(undefined);
     setSaveStatus(undefined);
     setSaveError(undefined);
@@ -314,6 +323,7 @@ export function CalculatorFlow({
         calculatorId: selectedCalculator.id,
         values,
         result: calculated,
+        project: linkedProject,
       }),
     );
     router.push(
@@ -324,6 +334,7 @@ export function CalculatorFlow({
   function handleRestart() {
     setResult(undefined);
     setFormValues(undefined);
+    setProject(undefined);
     setAdjustedTotal(undefined);
     setSaveStatus(undefined);
     setSaveError(undefined);
@@ -344,6 +355,7 @@ export function CalculatorFlow({
         values: currentFormValues,
         result: currentResult,
         adjustedTotal: value ?? null,
+        project: currentProject,
       }),
     );
   }
@@ -376,6 +388,7 @@ export function CalculatorFlow({
           adjustedTotal: finalTotal,
           priceSource,
           projectName,
+          projectId: currentProject?.id,
         };
 
         sessionStorage.setItem(
@@ -405,6 +418,7 @@ export function CalculatorFlow({
         finalTotal,
         projectName,
         priceSource,
+        currentProject?.id,
       );
       setSaveStatus("saved");
       return true;
@@ -456,6 +470,7 @@ export function CalculatorFlow({
               calculator={
                 selectedCalculator
               }
+              initialProjectId={searchParams.get("projeto") ?? undefined}
               contextHistory={contextHistory}
               historyStatus={historyStatus}
               onSubmit={
@@ -468,6 +483,7 @@ export function CalculatorFlow({
         {activeStep === 2 && currentResult && (
           <CalculatorResult
             result={currentResult}
+            project={currentProject}
             adjustedTotal={currentAdjustedTotal}
             onAdjustedTotalChange={
               handleAdjustedTotalChange

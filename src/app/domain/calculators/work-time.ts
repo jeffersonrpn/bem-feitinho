@@ -38,19 +38,19 @@ export function parseDuration(hours: string, minutes: string) {
     : null;
 }
 
-/** Converts timed sessions into the values of the calculator's time fields. */
+export type WorkTime = {
+  totalSeconds: number;
+  partCount: number;
+};
+
+/** Converts timed work into the values of the calculator's time fields. */
 export function getWorkTimeValues(
   config: WorkTimeConfig,
-  sessions: Pick<WorkSession, "seconds">[],
+  { totalSeconds, partCount }: WorkTime,
 ): Record<string, number> {
-  if (sessions.length === 0) {
+  if (partCount === 0) {
     return {};
   }
-
-  const totalSeconds = sessions.reduce(
-    (total, session) => total + session.seconds,
-    0,
-  );
 
   if (config.type === "total") {
     // The field is shown in whole minutes and stored in hours.
@@ -60,13 +60,26 @@ export function getWorkTimeValues(
   }
 
   // The field only accepts half-hour steps, starting at half an hour.
-  const averageHours = totalSeconds / sessions.length / 3600;
+  const averageHours = totalSeconds / partCount / 3600;
 
   return {
-    [config.sessionsField]: sessions.length,
+    [config.sessionsField]: partCount,
     [config.hoursPerSessionField]: Math.max(
       0.5,
       Math.round(averageHours * 2) / 2,
     ),
   };
+}
+
+/** The work time that a price was calculated with, if it is known. */
+export function getPricedSeconds(
+  config: WorkTimeConfig,
+  input: Record<string, unknown>,
+) {
+  const hours = config.type === "total"
+    ? Number(input[config.hoursField])
+    : Number(input[config.sessionsField]) *
+      Number(input[config.hoursPerSessionField]);
+
+  return Number.isFinite(hours) ? Math.round(hours * 3600) : undefined;
 }

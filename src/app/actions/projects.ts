@@ -4,7 +4,9 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { calculators } from "@/domain/calculators";
+import type { WorkTime } from "@/domain/calculators/work-time";
 import { requireUser } from "@/lib/supabase/require-user";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 const idSchema = z.guid();
 const nameSchema = z.string().trim().min(1).max(120);
@@ -48,6 +50,45 @@ export async function createProjectFromCalculation(calculationId: string) {
   revalidatePath("/projetos", "layout");
   revalidatePath(`/historico/${calculationId}`);
   return data as string;
+}
+
+export type CalculatorProject = WorkTime & { id: string; name: string };
+
+/**
+ * Projects that can fill in the time of a calculator: the ones in progress,
+ * and the one the person came from, even if it is already finished.
+ */
+export async function getCalculatorProjects(
+  calculatorId: string,
+  currentProjectId?: string,
+): Promise<CalculatorProject[]> {
+  const supabase = await createSupabaseServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return [];
+  }
+
+  const currentId = idSchema.safeParse(currentProjectId).data;
+  const { data, error } = await supabase
+    .from("project_summaries")
+    .select("id, name, total_seconds, part_count")
+    .eq("calculator_id", calculatorId)
+    .or(`finished_at.is.null${currentId ? `,id.eq.${currentId}` : ""}`)
+    .order("last_used_at", { ascending: false });
+
+  if (error) {
+    throw new Error("Não foi possível carregar os projetos.");
+  }
+
+  return data.map((row) => ({
+    id: row.id,
+    name: row.name,
+    totalSeconds: row.total_seconds,
+    partCount: row.part_count,
+  }));
 }
 
 async function updateProject(

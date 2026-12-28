@@ -1,6 +1,6 @@
 # Pinagem e solda do assistente
 
-A tela, os botões e a buzina usam 11 pinos de sinal da ESP32, já definidos no programa (versão 0.10.0). A parte de energia ainda é um plano: os módulos já foram escolhidos, mas não chegaram.
+A tela, os botões e a buzina usam 11 pinos de sinal da ESP32, já definidos no programa (versão 0.11.0). A buzina e a energia ainda são um plano: as peças já foram escolhidas, mas não chegaram.
 
 Os nomes e as posições vêm das fotos das duas placas do Jeff: uma NodeMCU ESP-32S V1.1, de 38 pinos, e o módulo "1.44-128X128 RGB-TFT", de 12 pinos. O número é o GPIO: o 18 aparece como `P18` na placa.
 
@@ -29,14 +29,45 @@ A tabela segue a ordem dos pinos no verso do módulo, da esquerda para a direita
 - Corte os 12 pinos do módulo a 2,5 mm do conector plástico, para caberem na carcaça, e solde os fios no que sobrar.
 - Não segure nenhum botão ao ligar. O programa mede nessa hora a posição de repouso de cada um.
 
-## Buzina
+## Buzina (planejada)
 
-| Na buzina | Na ESP32 |
+A buzina escolhida é passiva, de 5 V e até 40 mA. Pela foto e pela corrente, ela parece magnética, e uma dessas não pode ir direto no P27. O transistor faz a força, e o P27 só manda o sinal.
+
+| De | Para |
 | --- | --- |
-| um terminal (o `+`, se houver marca) | P27 |
-| o outro terminal | GND |
+| Buzina, `+` | ESP32, `3V3` |
+| Buzina, `-` | transistor, coletor |
+| Transistor, emissor | ESP32, `GND` |
+| Transistor, base | ESP32, `P27`, por um resistor de 1 kΩ |
+| Transistor, base | ESP32, `GND`, por um resistor de 10 kΩ |
+| Diodo 1N4148, lado da faixa | buzina, `+` |
+| Diodo 1N4148, outro lado | buzina, `-` |
 
-Use a buzina **piezo passiva**, tipo TDK PS1240. Uma passiva magnética, de 16 ou 42 ohms, puxa corrente demais para ficar direto no pino.
+- **Transistor:** um NPN, como PN2222A, BC337 ou S8050.
+- **Diodo:** protege o transistor do pico de tensão que a buzina devolve ao desligar. Invertido, ele causa um curto quando a buzina toca.
+- **Resistor de 10 kΩ:** mantém a buzina quieta antes do primeiro toque, porque até lá o programa ainda não assumiu o P27.
+- **Programa:** não precisa mudar. Depois de cada toque, o P27 volta para o nível baixo.
+- **Volume:** a buzina é de 5 V e aqui recebe 3,3 V, então toca mais baixo.
+
+### Pernas do transistor
+
+A ordem muda entre modelos parecidos. Com a face plana virada para você e as pernas para baixo, da esquerda para a direita:
+
+| Modelo | 1 | 2 | 3 |
+| --- | --- | --- | --- |
+| PN2222A | emissor | base | coletor |
+| S8050 | emissor | base | coletor |
+| BC337 | coletor | base | emissor |
+| P2N2222A | coletor | base | emissor |
+
+Peças vendidas só como "2N2222" podem vir nas duas ordens. Confira na ficha do fabricante ou com o teste de transistor (hFE) do multímetro.
+
+### Teste da buzina antes de soldar
+
+Meça a resistência entre os dois pinos dela, solta.
+
+- **Algumas dezenas de ohms:** é magnética. Siga a tabela acima.
+- **Sem leitura (circuito aberto):** é piezo. Não use o transistor nem o diodo: ligue um pino no P27 e o outro no GND.
 
 ## Energia (planejada)
 
@@ -83,14 +114,14 @@ Se algum resultado for diferente, não solde a chave e mande as medidas.
 
 Nas imagens, ele parece ser o `R3`. Confirme antes de tirar: o resistor certo tem a marca `122` e mede cerca de 1,2 kΩ.
 
-Troque esse resistor de 1,2 kΩ por 4 kΩ (ou 4,02 kΩ) **antes** de ligar a bateria. A carga cai de 1 A para cerca de 300 mA. A bateria planejada, de 650 mAh, aceita até 325 mA.
+Troque esse resistor de 1,2 kΩ por 4 kΩ (ou 4,02 kΩ) **antes** de ligar a bateria. A carga cai de 1 A para cerca de 300 mA. A bateria escolhida é a 603040, de 800 mAh. Para ela, 1 A é demais, e 300 mA fica abaixo da metade da capacidade (400 mA), um limite usual para esse tipo de bateria. Confira o limite de carga no anúncio.
 
 ## Pinos que recebem mais de um fio
 
 | Pino da ESP32 | Fios |
 | --- | --- |
-| 3V3 | `VOUT` da placa de energia e `VCC` da tela |
-| GND | `GND` da placa de energia, `GND` da tela e a buzina |
+| 3V3 | `VOUT` da placa de energia, `VCC` da tela e `+` da buzina |
+| GND | `GND` da placa de energia, `GND` da tela, emissor do transistor e resistor de 10 kΩ |
 
 Os três GND seguros da ESP32 são ligados entre si, então você pode dividir os fios entre eles. Não use o GND vizinho do 5V, como explica a seção seguinte.
 
@@ -106,7 +137,7 @@ Os nomes estão impressos no verso, onde a esquerda e a direita se invertem. Con
 
 | Nº | Esquerda | Usado por | Direita | Usado por |
 | --- | --- | --- | --- | --- |
-| 1 | **3V3** | energia e VCC da tela | **GND** | negativo |
+| 1 | **3V3** | energia, VCC da tela e buzina | **GND** | negativo |
 | 2 | EN | | **P23** | tela, SDA |
 | 3 | SVP | | P22 | |
 | 4 | SVN | | TX | |
@@ -116,7 +147,7 @@ Os nomes estão impressos no verso, onde a esquerda e a direita se invertem. Con
 | 8 | **P33** | botão K2 | P19 | deixar livre |
 | 9 | **P25** | botão K3 | **P18** | tela, SCL |
 | 10 | **P26** | botão K4 | **P5** | tela, CS |
-| 11 | **P27** | buzina | **P17** | tela, RES |
+| 11 | **P27** | buzina, pelo resistor de 1 kΩ | **P17** | tela, RES |
 | 12 | P14 | | **P16** | tela, DC |
 | 13 | P12 | | **P4** | tela, BLK |
 | 14 | **GND** | negativo | P0 | |
@@ -134,6 +165,7 @@ Deixe a bateria por último. As medições são com o multímetro. Mantenha os f
 
 - [ ] Sem energia: os três GND que você vai usar têm continuidade entre si.
 - [ ] Sem energia: não há continuidade entre 3V3 e GND.
+- [ ] Resistência da buzina medida, ordem das pernas do transistor conferida e faixa do diodo no `+`.
 - [ ] Sem energia: cada fio da tela, dos botões e da buzina chega ao pino da tabela e não encosta no vizinho.
 - [ ] Só com o USB da ESP32, antes de soldar a energia: a tela acende, os quatro botões respondem e a buzina apita.
 - [ ] Resistor do carregador trocado e medido: cerca de 4 kΩ.
@@ -152,6 +184,7 @@ Peça a alguém com experiência em baterias de lítio para conferir a parte de 
 | --- | --- |
 | Se o GND ao lado do 5V é mesmo GND | Só por segurança: o guia não usa esse pino. Com a placa sem energia, meça a continuidade entre ele e outro GND. |
 | Se as placas de energia que chegarem são iguais às dos anúncios | Os nomes, o par de 3,3 V e o `R3` foram lidos de imagens. Fotos das placas reais confirmam. |
+| Se a buzina é mesmo magnética | Define se ela precisa do transistor. O teste da buzina responde. |
 | Como o `EN` da XL63070 se comporta | Define se a chave pode ser ligada como na tabela. O teste do `EN` responde. |
 
 ## Fontes
@@ -161,6 +194,10 @@ Peça a alguém com experiência em baterias de lítio para conferir a parte de 
 - Nomes e posições dos pinos: fotos das placas, dos dois lados da ESP32, enviadas pelo Jeff em 28/12/2026.
 - Pino CMD ao lado do 5V: [ficha da NodeMCU-32S](https://www.espboards.dev/esp32/nodemcu-32s/) e [relato de placa que não iniciou](https://wjwickham.com/posts/CMD-and-GND-on-ESP32-Boards).
 - Uma única fonte de energia por vez: [guia da ESP32-DevKitC, Espressif](https://documentation.espressif.com/esp-dev-kits/en/latest/esp32/esp32-devkitc/user_guide.html).
+- Tensão e corrente da buzina: anúncio enviado pelo Jeff em 28/12/2026.
+- Transistor e diodo na buzina magnética: [guia de buzinas, Same Sky](https://www.sameskydevices.com/blog/buzzer-basics-technologies-tones-and-driving-circuits).
+- Pernas dos transistores: fichas do [PN2222A](https://www.mccsemi.com/pdf/Products/PN2222A(TO-92).pdf), [S8050](https://mccsemi.com/pdf/products/S8050(TO-92)-V1.pdf), [BC337](https://www.farnell.com/datasheets/1789499.pdf) e [P2N2222A](https://www.onsemi.com/pdf/datasheet/p2n2222a-d.pdf).
+- P27 em nível baixo após o toque: [função `tone` do pacote ESP32 3.3.12](https://github.com/espressif/arduino-esp32/blob/3.3.12/cores/esp32/Tone.cpp).
 - Nomes dos módulos de energia: imagens dos anúncios enviadas pelo Jeff em 28/12/2026.
 - `EN` da XL63070: [página do módulo na Schematik](https://www.schematik.io/parts/xl63070-tps63070-buck-boost-converter-module-2-16-v-in-3-3-v), que não é do fabricante, e [ficha do chip TPS63070](https://www.electrokit.com/upload/product/41016/41016363/tps63070.pdf), que confirma que nível baixo desliga.
 - Terminais e resistor do carregador: [guia do TP4056, Envistia](https://envistiamall.com/blogs/learn/tp4056-dw01a-5v-1a-18650-lithium-battery-dual-charger-module-with-protection-user-guide).

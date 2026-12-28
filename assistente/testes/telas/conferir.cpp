@@ -40,6 +40,11 @@ Resposta siteFalso(const std::string& metodo, const std::string& caminho, const 
     noSite.insert(noSite.begin(), {id, ler(corpo, "nome"), 0, false});
     return {201, "{\"id\":\"" + id + "\"}"};
   }
+  if (caminho == "/api/dispositivo/projetos/renomear") {
+    if (!achar(id)) return {404, "{\"erro\":\"projeto_inexistente\"}"};
+    achar(id)->nome = ler(corpo, "nome");
+    return {200, "{\"id\":\"" + id + "\"}"};
+  }
   if (caminho == "/api/dispositivo/projetos/concluir") {
     if (!achar(id)) return {404, "{\"erro\":\"projeto_inexistente\"}"};
     achar(id)->concluido = true;
@@ -183,7 +188,7 @@ int main() {
   while (!cronNovoDestacado()) apertar(ESQUERDA);
   foto("uc24-lista");
   apertar(CONFIRMAR);
-  CONFERIR(naTela("Criar projeto?") && naTela("Projeto novo 1"));
+  CONFERIR(naTela("Criar projeto?") && naTela("Projeto novo 1") && !naTela("no site"));
   foto("uc24-criar");
   apertar(VOLTAR);
   CONFERIR(naTela("Qual projeto?"));
@@ -193,6 +198,62 @@ int main() {
   foto("uc24-criado");
   sincronizar();
   CONFERIR(noSite[0].nome == "Projeto novo 1");
+
+  // UC-25: com um projeto destacado, a dica aparece no título; segurar OK abre o teclado
+  apertar(VOLTAR);
+  CONFERIR(naTela("Qual projeto?") && cronSelId == noSite[0].id);
+  andar(2100);
+  CONFERIR(naTela("Segure OK: renomear") && !naTela("Qual projeto?"));
+  foto("uc25-dica");
+  while (!cronNovoDestacado()) apertar(ESQUERDA);
+  andar(2500);
+  CONFERIR(naTela("Qual projeto?"));  // não há o que renomear nesta linha
+  apertar(DIREITA);
+  CONFERIR(cronSelId == noSite[0].id);
+  // Soltar o botão depois de segurar não digita nem salva
+  apertar(CONFIRMAR, true);
+  CONFERIR(naTela("Nome do projeto") && naTela("Projeto novo 1_") && tecTexto == "Projeto novo 1");
+  foto("uc25-teclado");
+  apertar(VOLTAR, true);  // segurar VOLTAR desiste
+  CONFERIR(naTela("Qual projeto?") && naTela("Projeto novo 1") && !trabPendente());
+  apertar(CONFIRMAR, true);
+  for (int i = 0; i < 6; i++) apertar(VOLTAR);  // apaga "novo 1"
+  apertar(CONFIRMAR);                           // "a"
+  memoriaFalha = true;
+  apertar(CONFIRMAR, true);
+  CONFERIR(naTela("Falha ao guardar") && naTela("Projeto novo 1"));
+  memoriaFalha = false;
+  apertar(CONFIRMAR, true);
+  for (int i = 0; i < 6; i++) apertar(VOLTAR);
+  apertar(CONFIRMAR);
+  apertar(CONFIRMAR, true);
+  // Segurar OK salva e volta à lista, sem abrir o projeto nem o teclado de novo
+  CONFERIR(cronTela == CRON_LISTA && naTela("Nome guardado!") && naTela("Projeto a"));
+  foto("uc25-guardado");
+  sincronizar();
+  CONFERIR(noSite[0].nome == "Projeto a");
+  // Tudo apagado e salvo: recusa. Depois, volta ao nome usado no resto do teste
+  apertar(CONFIRMAR, true);
+  for (int i = 0; i < 9; i++) apertar(VOLTAR);
+  CONFERIR(cronTela == CRON_NOME && tecTexto == "");
+  apertar(CONFIRMAR, true);
+  CONFERIR(naTela("Nome vazio") && naTela("Projeto a"));
+  projRenomear(cronSelId, "Projeto novo 1");
+  sincronizar();
+  // Um projeto que some da lista durante a digitação não recebe o nome
+  apertar(CONFIRMAR, true);
+  noSite[0].concluido = true;
+  sincAbrirApp();
+  sincronizar();
+  CONFERIR(naTela("Nome do projeto"));
+  apertar(CONFIRMAR, true);
+  CONFERIR(naTela("Projeto saiu daqui"));
+  noSite[0].concluido = false;
+  sincAbrirApp();
+  sincronizar();
+  while (cronSelId != noSite[0].id) apertar(DIREITA);
+  apertar(CONFIRMAR);
+  CONFERIR(naTela("Projeto novo 1") && naTela("OK para iniciar"));
 
   // UC-22: aviso por cima de outro app
   apertar(CONFIRMAR);

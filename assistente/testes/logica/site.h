@@ -53,6 +53,13 @@ struct Site {
       projetos.insert(projetos.begin(), {id, m[2]});
       return {201, "{\"id\":\"" + id + "\"}"};
     }
+    if (caminho == "/api/dispositivo/projetos/renomear") {
+      if (!std::regex_match(corpo, m, CRIAR)) return invalida;
+      Proj* p = achar(m[1]);
+      if (!p) return {404, "{\"erro\":\"projeto_inexistente\"}"};
+      p->nome = m[2];
+      return {200, "{\"id\":\"" + p->id + "\"}"};
+    }
     if (caminho == "/api/dispositivo/projetos/concluir") {
       if (!std::regex_match(corpo, m, CONCLUIR)) return invalida;
       Proj* p = achar(m[1]);

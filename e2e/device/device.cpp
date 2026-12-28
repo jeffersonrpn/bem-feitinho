@@ -41,6 +41,7 @@ bool run(const std::string& name, const std::string& value) {
   else if (name == "restart") turnOn();
   else if (name == "create") return projCriar();
   else if (name == "finish") return projConcluir();
+  else if (name == "rename") return projRenomear(projEscolhido, String(value));
   else if (name == "store") return trabGuardar();
   else if (name == "select") {
     for (int i = 0; i < projQuantos(); i++)

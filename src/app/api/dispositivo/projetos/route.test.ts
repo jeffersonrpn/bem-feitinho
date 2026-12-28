@@ -7,6 +7,7 @@ vi.mock("@/lib/supabase/admin", () => ({
 }));
 
 import { POST as finish } from "./concluir/route";
+import { POST as rename } from "./renomear/route";
 import { GET, POST } from "./route";
 
 const id = "0d5f3c52-8a53-4a0e-9a55-1f6f0c3b7a11";
@@ -58,6 +59,7 @@ describe("device projects", () => {
     ["GET", () => GET(request(undefined, ""))],
     ["POST", () => POST(request({ id, nome: "x" }, ""))],
     ["concluir", () => finish(request({ id }, ""))],
+    ["renomear", () => rename(request({ id, nome: "x" }, ""))],
   ])("%s returns 401 without a token", async (_name, call) => {
     expect((await call()).status).toBe(401);
   });
@@ -138,4 +140,52 @@ describe("device projects", () => {
     expect(response.status).toBe(404);
     expect(await response.json()).toEqual({ erro: "projeto_inexistente" });
   });
+
+  it("renames only the project of the owner of the device", async () => {
+    const projects = mockDatabase({
+      data: { name: "Projeto novo 1" },
+      error: null,
+    });
+
+    const response = await rename(request({ id, nome: "Manta verde" }));
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ id });
+    expect(projects.update).toHaveBeenCalledWith({ name: "Manta verde" });
+    expect(projects.eq.mock.calls.slice(-2)).toEqual([
+      ["user_id", "user-1"],
+      ["id", id],
+    ]);
+  });
+
+  it("keeps the complete name when the device sends the one it shows", async () => {
+    const projects = mockDatabase({
+      data: { name: "Manta de bebê com franjas" },
+      error: null,
+    });
+
+    const response = await rename(request({ id, nome: "Manta de bebe com f" }));
+
+    expect(response.status).toBe(200);
+    expect(projects.update).not.toHaveBeenCalled();
+  });
+
+  it("returns 404 when the renamed project was deleted on the site", async () => {
+    mockDatabase({ data: null, error: null });
+
+    const response = await rename(request({ id, nome: "Manta" }));
+
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ erro: "projeto_inexistente" });
+  });
+
+  it.each([{ id }, { id, nome: " " }, { id, nome: "a".repeat(31) }])(
+    "refuses to rename a project from %j",
+    async (body) => {
+      const projects = mockDatabase({ data: { name: "Manta" }, error: null });
+
+      expect((await rename(request(body))).status).toBe(400);
+      expect(projects.update).not.toHaveBeenCalled();
+    },
+  );
 });

@@ -99,6 +99,49 @@ test("UC-04: o nome dado no site chega ao aparelho sem acento e cortado", async 
   });
 });
 
+test("UC-25: o nome dado no aparelho chega ao site, mesmo sem internet", async ({
+  page,
+  assistant,
+}) => {
+  await pair(page, assistant);
+  await assistant.run("wifi off");
+  const [{ id }] = (await assistant.run("create")).projects;
+  await assistant.run("rename Cachecol");
+  expect(await assistant.run("wifi on")).toMatchObject({
+    pending: false,
+    current: "Cachecol",
+  });
+
+  const state = await assistant.run("rename Gorro, o 2");
+  expect(state).toMatchObject({ pending: false, current: "Gorro, o 2" });
+  expect(state.requests).toEqual([
+    "POST /api/dispositivo/projetos/renomear 200",
+    "GET /api/dispositivo/projetos 200",
+  ]);
+  await page.goto(`/projetos/${id}`);
+  await expect(page.getByRole("heading", { name: "Gorro, o 2" })).toBeVisible();
+});
+
+test("UC-25: voltar ao nome que o aparelho mostra mantém o nome completo", async ({
+  page,
+  assistant,
+}) => {
+  await pair(page, assistant);
+  const [{ id }] = (await assistant.run("create")).projects;
+  await rename(page, id, "Manta de bebê com franjas");
+  await assistant.run("open");
+  await assistant.run("wifi off");
+  await assistant.run("rename Outro nome");
+  await assistant.run("rename Manta de bebe com f");
+  expect((await assistant.run("wifi on")).requests).toContain(
+    "POST /api/dispositivo/projetos/renomear 200",
+  );
+  await page.goto(`/projetos/${id}`);
+  await expect(
+    page.getByRole("heading", { name: "Manta de bebê com franjas" }),
+  ).toBeVisible();
+});
+
 test("UC-18 UC-19: mudanças nas partes feitas no site mudam o total no aparelho", async ({
   page,
   assistant,

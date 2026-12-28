@@ -81,40 +81,6 @@ ICONES = {
 ..##kkppp#####..
 ....#####.......
 ................""",
-    "SYNC": """
-................
-......####......
-....##BBBB##.#..
-...#BBB##BBB##..
-..#BB##..##BB#..
-..#B#...#BBBB#..
-..##....######..
-................
-................
-..######....##..
-..#BBBB#...#B#..
-..#BB##..##BB#..
-..##BBB##BBB#...
-..#.##BBBB##....
-......####......
-................""",
-    "TELA": """
-................
-.##############.
-.#GGGGGGGGGGGG#.
-.#GkkyyvvBBVVG#.
-.#GkkyyvvBBVVG#.
-.#GkkyyvvBBVVG#.
-.#GkkyyvvBBVVG#.
-.#GkkyyvvBBVVG#.
-.#GkkyyvvBBVVG#.
-.#GGGGGGGGGGGG#.
-.##############.
-......#gg#......
-......#gg#......
-....########....
-....#GGGGGG#....
-....########....""",
     "AJUSTES": """
 ................
 ......####......
@@ -336,32 +302,6 @@ def visor(q, f):
         q.texto(X0 + 26, Y0 + 11, "kkk\nkrk\nkkk")
 
 
-def boina(q, f):
-    q.texto(X0 + 4, Y0 - 3, """
-...............##...............
-......#########VV#########......
-...###VVVVVVVVVVVVVVVVVVVV###...
-.##VVVVVVVVVVVVVVVVVVVVVVVVVV##.
-#VVllVVVVVVVVVVVVVVVVVVVVVVVVVV#
-#VllVVVVVVVVVVVVVVVVVVVVVVVVVVV#
-.##VVVVVVVVVVVVVVVVVVVVVVVVVV##.
-...##########################...""")
-    d = f
-    # Paleta de tintas e pincel
-    q.texto(X0 - 5, Y0 + 27, """
-...########...
-.##oooooooo##.
-#ookkooyyoooo#
-#ookkooyyoBBo#
-#ooooooooooBBo#
-#ovvoo##ooooo#
-#ovvo#..#ooo#.
-.##oo#..#oo#..
-...##....##...""")
-    q.texto(X0 + 30, Y0 + 20 - d, "..##.\n.#BB#\n.#BB#\n.#gg#\n.#yy#\n.#yy#\n.#yy#\n.#yy#\n.#yy#\n..##.")
-    pata(q, X0 + 29, Y0 + 27 - d)
-
-
 def quadros():
     r = {}
     for n, (o, b, t) in enumerate([("feliz", "aberta", 0), ("aberto", "fechada", 1)]):
@@ -373,7 +313,6 @@ def quadros():
     for f in range(2):
         q = gato("aberto", "fechada", 0, -1); visor(q, f); r[f"SYNC_{f}"] = q
         q = gato("aberto", "aberta" if f else "fechada", f); oculos(q); chave(q, f * 2); r[f"AJUSTES_{f}"] = q
-        q = gato("feliz" if f else "aberto", "fechada", f); boina(q, f); r[f"TELA_{f}"] = q
     for nome, t in ICONES.items():
         q = Quadro(16, 16); q.texto(0, 0, t); r["ICONE_" + nome] = q
     return r

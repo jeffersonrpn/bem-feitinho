@@ -124,18 +124,6 @@ void sinalizar(char c, int cx, int cy, uint16_t cor) {
   tft.setTextSize(1);
   tft.setTextColor(TINTA);
 }
-void rodape(const char* k4, const char* k3, const char* k2, const char* k1) {
-  const char* k[4] = {k4, k3, k2, k1};
-  tft.fillRect(0, 113, 128, 15, CHAO);
-  tft.setTextColor(TINTA);
-  for (int i = 0; i < 4; i++) {
-    int n = strlen(k[i]), cx = 16 + i * 32 + (i == 1 ? -1 : i == 2 ? 1 : 0);
-    if (!n) continue;
-    int l = n < 3 ? 22 : n * 6 + 4;
-    painel(cx - l / 2, 114, l, 13, PAPEL);
-    centralizado(k[i], cx, 117);
-  }
-}
 void titulo(const char* s) {
   tft.fillScreen(CREME);
   painel(2, 1, 124, 14, PAPEL);
@@ -150,17 +138,24 @@ void cena(const char* nome, int chao) {
   tft.fillRoundRect(10, chao + 6, 108, 16, 8, BORDA_TAPETE);
   tft.fillRoundRect(11, chao + 6, 106, 14, 7, TAPETE);
 }
+// Caixa de texto embaixo de uma cena
+void caixa() {
+  painel(2, 75, 124, 50, PAPEL);
+  tft.setTextColor(TINTA);
+}
+const int LINHAS = 6;  // linhas visíveis de uma lista
+int linhaY(int i) { return 17 + i * 18; }
+int listaInicio(int sel) { return sel < LINHAS ? 0 : sel - LINHAS + 1; }
 void item(int y, const char* s, bool escolhido) {
-  painel(2, y, 124, 18, escolhido ? AMARELO : PAPEL);
+  painel(2, y, 124, 17, escolhido ? AMARELO : PAPEL);
   tft.setTextColor(TINTA);
   tft.setCursor(8, y + 5);
   tft.print(s);
 }
-// Lista vertical com rolagem (5 linhas visíveis)
+// Lista vertical com rolagem
 void lista(const char* nome, const String* itens, int n, int sel) {
   titulo(nome);
-  int ini = sel < 5 ? 0 : sel - 4;
-  for (int i = ini; i < n && i < ini + 5; i++)
-    item(16 + (i - ini) * 19, itens[i].substring(0, 19).c_str(), i == sel);
-  rodape("^", "VOLTA", "OK", "v");
+  int ini = listaInicio(sel);
+  for (int i = ini; i < n && i < ini + LINHAS; i++)
+    item(linhaY(i - ini), itens[i].substring(0, 19).c_str(), i == sel);
 }

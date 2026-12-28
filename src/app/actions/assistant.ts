@@ -8,11 +8,11 @@ import {
   PAIRING_CODE_TTL_MS,
 } from "@/lib/assistant/credentials";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { UNIQUE_VIOLATION } from "@/lib/supabase/errors";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { WorkSession } from "@/domain/calculators/work-time";
 
 const MAX_CODE_ATTEMPTS = 5;
-const UNIQUE_VIOLATION = "23505";
 
 async function requireUser() {
   const supabase = await createSupabaseServerClient();

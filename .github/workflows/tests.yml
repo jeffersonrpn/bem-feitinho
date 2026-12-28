@@ -22,3 +22,33 @@ jobs:
         run: yarn install --frozen-lockfile
       - name: Run tests
         run: yarn test
+      - name: Lint
+        run: yarn lint
+      - name: Check types
+        run: npx tsc --noEmit
+      - name: Build
+        run: yarn build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: http://localhost
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: build-only
+
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 2s
+          --health-timeout 5s --health-retries 20
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v7
+      - name: Run migrations and database tests
+        run: supabase/tests/run.sh

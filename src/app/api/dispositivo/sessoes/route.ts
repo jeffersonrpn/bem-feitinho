@@ -1,61 +1,76 @@
-import { deviceError, workSessionRequestSchema } from "@/lib/assistant/contract";
-import { hashCredential } from "@/lib/assistant/credentials";
-import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { workSessionRequestSchema } from "@/lib/assistant/contract";
+import { handleDevicePost } from "@/lib/assistant/device-request";
+import {
+  FOREIGN_KEY_VIOLATION,
+  UNIQUE_VIOLATION,
+} from "@/lib/supabase/errors";
 
 export const runtime = "nodejs";
 
-const UNIQUE_VIOLATION = "23505";
+export function POST(request: Request) {
+  return handleDevicePost(
+    request,
+    workSessionRequestSchema,
+    async ({ supabase, userId, body: { id, segundos, fim, projeto } }) => {
+      const insertPart = (projectId: string | null) =>
+        supabase.from("work_sessions").insert({
+          user_id: userId,
+          id,
+          seconds: segundos,
+          project_id: projectId,
+          ...(fim === undefined
+            ? {}
+            : { ended_at: new Date(fim * 1000).toISOString() }),
+        });
 
-export async function POST(request: Request) {
-  const token = request.headers
-    .get("authorization")
-    ?.match(/^Bearer (\S+)$/)?.[1];
+      let { error } = await insertPart(projeto ?? null);
 
-  if (!token) {
-    return deviceError("token_invalido", 401);
-  }
+      // The project was deleted or never existed: no time is lost (RN-04).
+      if (error?.code === FOREIGN_KEY_VIOLATION) {
+        ({ error } = await insertPart(null));
+      }
 
-  try {
-    const supabase = createSupabaseAdminClient();
-    const { data: device, error: deviceLookupError } = await supabase
-      .from("assistant_devices")
-      .select("user_id")
-      .eq("token_hash", hashCredential(token))
-      .maybeSingle();
+      if (error && error.code !== UNIQUE_VIOLATION) {
+        throw error;
+      }
 
-    if (deviceLookupError) {
-      throw deviceLookupError;
-    }
+      const status = error ? 200 : 201;
 
-    if (!device) {
-      return deviceError("token_invalido", 401);
-    }
+      // The part may have been moved on the site since it was first sent.
+      const { data: part, error: partError } = await supabase
+        .from("work_sessions")
+        .select("project_id")
+        .eq("user_id", userId)
+        .eq("id", id)
+        .maybeSingle();
 
-    const parsed = workSessionRequestSchema.safeParse(
-      await request.json().catch(() => undefined),
-    );
+      if (partError) {
+        throw partError;
+      }
 
-    if (!parsed.success) {
-      return deviceError("requisicao_invalida", 400);
-    }
+      if (!part?.project_id) {
+        return Response.json({ id, projeto: null, total: null }, { status });
+      }
 
-    const { id, segundos, fim } = parsed.data;
-    const { error } = await supabase.from("work_sessions").insert({
-      user_id: device.user_id,
-      id,
-      seconds: segundos,
-      ...(fim === undefined
-        ? {}
-        : { ended_at: new Date(fim * 1000).toISOString() }),
-    });
+      const { data: project, error: projectError } = await supabase
+        .from("project_summaries")
+        .select("total_seconds")
+        .eq("user_id", userId)
+        .eq("id", part.project_id)
+        .maybeSingle();
 
-    if (error && error.code !== UNIQUE_VIOLATION) {
-      throw error;
-    }
+      if (projectError) {
+        throw projectError;
+      }
 
-    return Response.json({ id }, { status: error ? 200 : 201 });
-  } catch (error) {
-    console.error("Failed to store work session.", error);
-    return deviceError("erro_interno", 500);
-  }
+      return Response.json(
+        {
+          id,
+          projeto: project ? part.project_id : null,
+          total: project?.total_seconds ?? null,
+        },
+        { status },
+      );
+    },
+  );
 }

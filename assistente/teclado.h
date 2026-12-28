@@ -35,9 +35,9 @@ void tecDesenhar() {
   tecCampo();
   for (int i = 0; i < tecTotal(); i++) tecCelula(i);
 }
-void tecladoAbrir(const String& nome, unsigned int maximo) {
+void tecladoAbrir(const String& nome, unsigned int maximo, const String& texto = "") {
   tecNome = nome.substring(0, 20);
-  tecTexto = "";
+  tecTexto = texto;
   tecMax = maximo;
   tecCamada = tecPos = 0;
   tecDesenhar();

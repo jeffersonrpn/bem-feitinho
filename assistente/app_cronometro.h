@@ -1,15 +1,19 @@
-// Telas do app Hora do Crochê: escolher o projeto, cronometrar, criar e concluir.
+// Telas do app Hora do Crochê: escolher o projeto, cronometrar, criar, renomear e concluir.
 // O tempo, a fila e os projetos ficam em trabalho.h
 #pragma once
 #include "ui.h"
 #include "trabalho.h"
 #include "sincronia.h"
+#include "teclado.h"
 
-enum TelaCron { CRON_LISTA, CRON_TEMPO, CRON_NOVO, CRON_CONCLUIR };
+enum TelaCron { CRON_LISTA, CRON_TEMPO, CRON_NOVO, CRON_NOME, CRON_CONCLUIR };
 TelaCron cronTela = CRON_LISTA;
 int cronSel = 0;    // linha: os projetos, depois "Sem projeto" e "+ Novo projeto"
 int cronSelDe = 0;  // quantos projetos havia quando a linha foi destacada
 String cronSelId;   // projeto destacado; a lista pode mudar de ordem ao ser atualizada
+String cronNomeId;  // projeto que está mudando de nome
+unsigned long cronTocado = 0;  // último botão, para a dica da lista
+bool cronDicaNaTela = false;
 const char* cronAviso = "";  // última ação que deu certo, até o próximo botão
 unsigned long cronQuadro = 0, cronDesenhado = 0;
 unsigned int cronVersao = 0;
@@ -50,9 +54,14 @@ void cronReencontrar() {
     if (cronSelId == projId(i)) { cronDestacar(i); return; }
   cronDestacar(cronLinhaDe(-1));  // concluído ou excluído no site
 }
+// Com um projeto destacado e 2 segundos sem toque, o título ensina a renomear
+bool cronDica() {
+  return cronTela == CRON_LISTA && cronSel < projQuantos() && millis() - cronTocado >= 2000;
+}
 void cronDesenharLista() {
   cronReencontrar();
-  titulo("Qual projeto?");
+  cronDicaNaTela = cronDica();
+  titulo(cronDicaNaTela ? "Segure OK: renomear" : "Qual projeto?");
   int ini = listaInicio(cronSel), n = projQuantos();
   for (int i = ini; i < cronLinhas() && i < ini + LINHAS; i++) {
     int y = linhaY(i - ini);
@@ -183,13 +192,15 @@ void cronDesenhar() {
   cronDesenhado = trabSegundos();
   if (cronTela == CRON_LISTA) cronDesenharLista();
   else if (cronTela == CRON_TEMPO) cronDesenharTempo();
-  else if (cronTela == CRON_NOVO) cronConfirmar("Criar projeto?", projNomeNovo(), "Mude o nome no site");
+  else if (cronTela == CRON_NOVO) cronConfirmar("Criar projeto?", projNomeNovo(), "");
+  else if (cronTela == CRON_NOME) tecDesenhar();
   else cronConfirmar("Concluir projeto?", trabNome(), trabEstado() == PARADO ? "Ele sai da lista" : "O tempo sera salvo");
   cronVersao = trabVersao();
 }
 
 void cronAbrirLista() {
   cronTela = CRON_LISTA;
+  cronTocado = millis();
   cronDestacar(cronLinhaDe(projAtual()));
 }
 // Abre direto no cronômetro, por exemplo depois da pergunta de tempo esquecido
@@ -212,6 +223,11 @@ bool cronEventoLista(Evento e) {
   if (e.b == DIREITA) cronDestacar((cronSel + 1) % cronLinhas());
   else if (e.b == ESQUERDA) cronDestacar((cronSel + cronLinhas() - 1) % cronLinhas());
   else if (cronNovoDestacado()) cronTela = CRON_NOVO;
+  else if (e.longo && cronSel < projQuantos()) {
+    cronNomeId = projId(cronSel);
+    cronTela = CRON_NOME;
+    tecladoAbrir("Nome do projeto", PROJ_NOME, projNome(cronSel));
+  }
   else {
     bool aberta = trabSegundos() > 0;
     if (!trabEscolher(cronSel < projQuantos() ? cronSel : -1)) return true;
@@ -229,6 +245,12 @@ void cronEventoTempo(Evento e) {
     if (trabGuardar() && aberta) cronAvisar("Tempo guardado!");
   } else if (e.b == DIREITA && projAtual() >= 0) cronTela = CRON_CONCLUIR;
 }
+void cronEventoNome(Evento e) {
+  TecladoEstado r = tecladoEvento(e);
+  if (r == TEC_ABERTO) return;
+  if (r == TEC_OK && projRenomear(cronNomeId, tecTexto)) cronAvisar("Nome guardado!");
+  cronTela = CRON_LISTA;
+}
 void cronEventoConfirmar(Evento e) {
   bool novo = cronTela == CRON_NOVO;
   if (e.b == VOLTAR) cronTela = novo ? CRON_LISTA : CRON_TEMPO;
@@ -240,8 +262,10 @@ void cronEventoConfirmar(Evento e) {
 // Retorna false para sair do app; o tempo continua correndo fora dele
 bool cronEvento(Evento e) {
   cronAviso = "";
+  cronTocado = millis();
   if (cronTela == CRON_LISTA) { if (!cronEventoLista(e)) return false; }
   else if (cronTela == CRON_TEMPO) cronEventoTempo(e);
+  else if (cronTela == CRON_NOME) cronEventoNome(e);
   else cronEventoConfirmar(e);
   cronDesenhar();
   return true;
@@ -250,6 +274,7 @@ void cronAtualizar() {
   // O projeto pode sair da lista enquanto a pergunta de concluir está aberta
   if (cronTela == CRON_CONCLUIR && projAtual() < 0) cronTela = CRON_TEMPO;
   bool anima = cronTela == CRON_TEMPO && trabEstado() == RODANDO;
-  if (trabVersao() != cronVersao || (anima && (trabSegundos() != cronDesenhado || millis() / 250 != cronQuadro)))
+  if (trabVersao() != cronVersao || (cronTela == CRON_LISTA && cronDica() != cronDicaNaTela) ||
+      (anima && (trabSegundos() != cronDesenhado || millis() / 250 != cronQuadro)))
     cronDesenhar();
 }

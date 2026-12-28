@@ -353,6 +353,114 @@ CASO("UC-23: concluir sem internet sobrevive a desligar, e projeto já excluído
   CONFERE(projTotal == 1 && !trabPendente());
 }
 
+// ---------- Renomear no aparelho ----------
+CASO("UC-25: renomear vale na hora, chega ao site e não mexe no tempo") {
+  novo();
+  assentar();
+  trabEscolher(0);
+  trabAlternar(); anda(20);
+  CONFERE(projRenomear(projId(0), "Manta verde"));
+  CONFERE(trabNome() == "Manta verde" && trabEstado() == RODANDO && trabTotal() == 120);
+  assentar();
+  CONFERE(site.achar(MANTA)->nome == "Manta verde" && !trabPendente() && trabNome() == "Manta verde");
+}
+CASO("UC-25: aspas, barra e espaços sobrando saem; nome vazio é recusado; o mesmo nome não é enviado") {
+  novo();
+  site.projetos[1].nome = "Manta Sao Joao com franjas";  // cortado, termina em espaço
+  assentar();
+  site.pedidos.clear();
+  CONFERE(projRenomear(MANTA.c_str(), "Manta azul") && projRenomear(GORRO.c_str(), "Manta Sao Joao com "));
+  CONFERE(!projRenomear(MANTA.c_str(), " \"\\ ") && trabAviso()[0] && projNome(0) == "Manta azul");
+  assentar();
+  CONFERE(site.contar("/renomear") == 0);
+  CONFERE(projRenomear(MANTA.c_str(), "  A \"b\"  \\ c, d ") && projNome(0) == "A b c, d");
+  ligar();
+  CONFERE(projNome(0) == "A b c, d");
+  assentar();
+  CONFERE(site.achar(MANTA)->nome == "A b c, d");
+}
+CASO("UC-25 UC-14: sem internet, o nome espera na memória e vai depois das partes") {
+  novo();
+  assentar();
+  WiFi.ligado = false;
+  trabEscolher(0);
+  parte(10);
+  CONFERE(projRenomear(projId(0), "Um") && projRenomear(projId(0), "Dois"));
+  ligar();
+  CONFERE(trabNome() == "Dois" && trabPendente());
+  CONFERE(projConcluir());
+  site.pedidos.clear();
+  WiFi.ligado = true;
+  assentar();
+  CONFERE(site.contar("/renomear") == 1 && site.pedidos[0].find("/sessoes") != std::string::npos);
+  CONFERE(site.pedidos[1].find("/renomear") != std::string::npos && site.pedidos[2].find("/concluir") != std::string::npos);
+  CONFERE(site.achar(MANTA)->nome == "Dois" && site.achar(MANTA)->concluido && site.total(MANTA) == 110);
+}
+CASO("UC-25 UC-24: projeto que o site ainda não conhece já nasce com o nome novo") {
+  novo(true, false);
+  projCriar();
+  std::string id = projId(0).v;
+  CONFERE(projRenomear(id.c_str(), "Cachecol"));
+  WiFi.ligado = true;
+  site.pedidos.clear();
+  assentar();
+  CONFERE(site.pedidos[0].find("\"nome\":\"Cachecol\"") != std::string::npos);
+  CONFERE(site.achar(id)->nome == "Cachecol" && !trabPendente());
+}
+CASO("UC-25 UC-24: o site criou com o nome provisório, a resposta se perdeu, e o nome novo chega mesmo assim") {
+  novo();
+  assentar();
+  site.modo = "perde";
+  projCriar();
+  assentar();
+  std::string id = projId(0).v;
+  CONFERE(site.achar(id)->nome == "Projeto novo 1" && projRenomear(id.c_str(), "Cachecol"));
+  site.modo = "ok";
+  sincAgora();
+  assentar();
+  CONFERE(site.achar(id)->nome == "Cachecol" && projNome(0) == "Cachecol" && !trabPendente());
+}
+CASO("UC-25: renomear de novo durante o envio manda também o último nome") {
+  novo();
+  assentar();
+  projRenomear(MANTA.c_str(), "Um");
+  loopUmaVez();
+  CONFERE(sincPedido == PED_RENOMEAR);
+  projRenomear(MANTA.c_str(), "Dois");
+  assentar();
+  CONFERE(site.achar(MANTA)->nome == "Dois" && projNome(0) == "Dois" && site.contar("/renomear") == 2);
+}
+CASO("UC-25: nome mudado nos dois lados: vale o último que chega ao site") {
+  novo();
+  assentar();
+  WiFi.ligado = false;
+  projRenomear(MANTA.c_str(), "Do aparelho");
+  site.achar(MANTA)->nome = "Do site";
+  WiFi.ligado = true;
+  assentar();
+  CONFERE(site.achar(MANTA)->nome == "Do aparelho" && projNome(0) == "Do aparelho");
+  site.achar(MANTA)->nome = "Do site";
+  sincAbrirApp();
+  assentar();
+  CONFERE(projNome(0) == "Do site");
+}
+CASO("UC-25: projeto excluído no site ou nome recusado não trava a fila") {
+  novo();
+  assentar();
+  WiFi.ligado = false;
+  projRenomear(MANTA.c_str(), "Novo");
+  site.projetos.erase(site.projetos.begin());
+  WiFi.ligado = true;
+  assentar();
+  CONFERE(projQuantos() == 1 && !trabPendente() && !projRenomear(MANTA.c_str(), "Outro") && trabAviso()[0]);
+  site.modo = "400";
+  projRenomear(GORRO.c_str(), "Novo");
+  loopUmaVez(); rodarTarefa(); loopUmaVez();
+  site.modo = "ok";
+  assentar();
+  CONFERE(!trabPendente() && projNome(0) == "Gorro");
+}
+
 // ---------- Sem internet, falhas e energia ----------
 CASO("UC-14 RN-04: 40 partes e 30 projetos cabem na memória; a 41ª é recusada sem perder nada") {
   novo(true, false);
@@ -538,6 +646,7 @@ CASO("UC-16 RN-04: energia caindo em qualquer gravação não perde nem repete t
     {"trocar", [] { trabEscolher(1); }},
     {"criar", [] { projCriar(); }},
     {"concluir", [] { projConcluir(); }},
+    {"renomear", [] { projRenomear(projId(0), "Outro nome"); }},
     {"enviar", [] { trabGuardar(); WiFi.ligado = true; assentar(); }},
   };
   for (auto& a : acoes) {
@@ -574,6 +683,11 @@ CASO("Memória com defeito: a ação falha com aviso, e o tempo continua") {
   nvs.falhar = true;
   CONFERE(!trabGuardar() && trabEstado() == RODANDO && trabAviso()[0]);
   CONFERE(!projCriar() && projQuantos() == 0 && trabEstado() == RODANDO);
+  nvs.falhar = false;
+  projCriar();
+  nvs.falhar = true;
+  CONFERE(!projRenomear(projId(0), "Outro") && projNome(0) == "Projeto novo 1");
+  trabAlternar(); anda(20);
   nvs.falhar = false;
   trabTocou();
   CONFERE(!trabAviso()[0] && trabGuardar() && naFila() == 20);

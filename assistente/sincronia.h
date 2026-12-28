@@ -5,7 +5,7 @@
 #include "api.h"
 #include "trabalho.h"
 
-enum SincPedido { PED_NENHUM, PED_PAREAR, PED_CRIAR, PED_PARTE, PED_CONCLUIR, PED_LISTA };
+enum SincPedido { PED_NENHUM, PED_PAREAR, PED_CRIAR, PED_PARTE, PED_RENOMEAR, PED_CONCLUIR, PED_LISTA };
 enum SincPareamento {
   PAREAR_NADA, PAREAR_ESPERA, PAREAR_OK, PAREAR_NAO_SALVO, PAREAR_SEM_WIFI,
   PAREAR_CODIGO_INVALIDO, PAREAR_SEM_CONEXAO, PAREAR_FALHA_SITE, PAREAR_DESFEITO
@@ -25,6 +25,7 @@ Preferences sitePrefs;
 String siteToken;
 SincPedido sincPedido = PED_NENHUM;
 String sincItem;       // id do item no pedido atual, ou no último que falhou
+String sincNome;       // nome enviado no pedido de renomear
 String sincCodigo;     // código digitado, esperando a vez
 bool sincPedirLista = false;
 Recuo recuoEnvio, recuoLista;
@@ -39,7 +40,7 @@ void sincIniciar() {
 
 // ---------- Para as telas ----------
 bool sincPareado() { return siteToken.length() > 0; }
-bool sincEnviando() { return sincPedido == PED_CRIAR || sincPedido == PED_PARTE || sincPedido == PED_CONCLUIR; }
+bool sincEnviando() { return sincPedido >= PED_CRIAR && sincPedido <= PED_CONCLUIR; }
 bool sincFalhou() { return recuoEnvio.espera > 0 && trabPendente() && !sincEnviando(); }
 // Resultado do último pareamento, ou PAREAR_DESFEITO se o aparelho foi desconectado no site
 SincPareamento sincResultado() { return sincPareamento; }
@@ -121,6 +122,10 @@ void sincConcluirItem(bool aceito) {
   int j = projIndice(sincItem);
   if (j < 0) return;
   if (sincPedido == PED_CRIAR) projetos[j].criar = false;
+  else if (sincPedido == PED_RENOMEAR) {
+    // Se a pessoa mudou o nome de novo durante o pedido, o mais novo ainda precisa ir
+    if (projetos[j].nome == sincNome) projetos[j].renomear = false;
+  }
   else projRemover(j);
   projGravar();
   versao++;
@@ -148,7 +153,8 @@ void sincResposta() {
   // Confere o corpo: só apaga se o site confirmou este id
   bool aceito = ok && apiCampo("id") == sincItem;
   bool recusado = (apiStatus == 400 && erro == "requisicao_invalida") ||
-                  (apiStatus == 404 && erro == "projeto_inexistente" && sincPedido == PED_CONCLUIR);
+                  (apiStatus == 404 && erro == "projeto_inexistente" &&
+                   (sincPedido == PED_RENOMEAR || sincPedido == PED_CONCLUIR));
   if (!aceito && !recusado) {
     recuoEnvio.falhou();
     return;
@@ -167,7 +173,7 @@ void sincPedir(SincPedido pedido, const String& item, const char* caminho, const
   versao++;
   apiEnviar(caminho, corpo, pedido == PED_PAREAR ? String("") : siteToken);
 }
-// A ordem do contrato: criações, partes, conclusões e, sem nada pendente, a lista
+// A ordem do contrato: criações, partes, nomes, conclusões e, sem nada pendente, a lista
 void sincProximo() {
   if (!recuoEnvio.ativo()) {
     for (int j = 0; j < projTotal; j++)
@@ -188,6 +194,13 @@ void sincProximo() {
       sincPedir(PED_PARTE, id, "/api/dispositivo/sessoes", corpo + "}");
       return;
     }
+    for (int j = 0; j < projTotal; j++)
+      if (projetos[j].renomear) {
+        sincNome = projetos[j].nome;
+        sincPedir(PED_RENOMEAR, projetos[j].id, "/api/dispositivo/projetos/renomear",
+                  "{\"id\":\"" + projetos[j].id + "\",\"nome\":\"" + sincNome + "\"}");
+        return;
+      }
     for (int j = 0; j < projTotal; j++)
       if (projetos[j].concluir) {
         sincPedir(PED_CONCLUIR, projetos[j].id, "/api/dispositivo/projetos/concluir",

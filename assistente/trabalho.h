@@ -20,6 +20,7 @@ struct Projeto {
   String id, nome;
   unsigned long segundos = 0;  // total do site, sem as partes da fila
   bool criar = false;          // criado aqui, ainda não enviado
+  bool renomear = false;       // nome mudado aqui, ainda não enviado
   bool concluir = false;       // concluído aqui, ainda não enviado
   bool saiu = false;           // fora da lista do site, mas com a parte atual aberta nele
 };
@@ -76,6 +77,7 @@ String chave(int i) { return String((unsigned long)i); }
 String projLinha(const Projeto& p) {
   String marcas = "";
   if (p.criar) marcas += 'c';
+  if (p.renomear) marcas += 'n';
   if (p.concluir) marcas += 'f';
   if (p.saiu) marcas += 's';
   return p.id + "," + String(p.segundos) + "," + marcas + "," + p.nome;
@@ -272,6 +274,7 @@ void trabIniciar() {
     p.id = campo(l, 0);
     p.segundos = campo(l, 1).toInt();
     p.criar = marcas.indexOf('c') >= 0;
+    p.renomear = marcas.indexOf('n') >= 0;
     p.concluir = marcas.indexOf('f') >= 0;
     p.saiu = marcas.indexOf('s') >= 0;
     p.nome = campo(l, 3, true);
@@ -369,6 +372,35 @@ bool projCriar() {
   projEscolherId(id);
   return true;
 }
+// O nome como o site o devolveria: sem aspas, barra invertida nem espaços sobrando
+String projNomeLimpo(const String& s) {
+  String r = "";
+  for (int i = 0; i < (int)s.length() && (int)r.length() < PROJ_NOME; i++) {
+    if (s[i] == '"' || s[i] == '\\' || (s[i] == ' ' && (!r.length() || r[r.length() - 1] == ' '))) continue;
+    r += s[i];
+  }
+  return r.length() && r[r.length() - 1] == ' ' ? r.substring(0, r.length() - 1) : r;
+}
+// Muda o nome de um projeto da lista, mesmo sem internet (UC-25). Não mexe no tempo.
+// Pelo id, porque a lista pode mudar de ordem enquanto a pessoa digita
+bool projRenomear(const String& id, const String& digitado) {
+  int j = projIndice(id);
+  if (j < 0 || !projNaLista(projetos[j])) { avisar("Projeto saiu daqui"); return false; }
+  String nome = projNomeLimpo(digitado);
+  if (!nome.length()) { avisar("Nome vazio"); return false; }
+  // Sem mudança, nada vai ao site: lá o nome pode ter acentos ou ser mais longo
+  if (nome == projNomeLimpo(projetos[j].nome)) return true;
+  Projeto antes = projetos[j];
+  projetos[j].nome = nome;
+  projetos[j].renomear = true;
+  if (!projGravar()) {
+    projetos[j] = antes;
+    avisar("Falha ao guardar");
+    return false;
+  }
+  versao++;
+  return true;
+}
 // Conclui o projeto escolhido, depois de guardar a parte aberta (UC-23)
 bool projConcluir() {
   if (projIndice(projEscolhido) < 0 || !trabGuardar()) return false;
@@ -438,7 +470,8 @@ void trabManter() {
 // ---------- Lista recebida do site (UC-15) ----------
 // Há algo que o site ainda não recebeu
 bool trabPendente() {
-  for (int i = 0; i < projTotal; i++) if (projetos[i].criar || projetos[i].concluir) return true;
+  for (int i = 0; i < projTotal; i++) 
+    if (projetos[i].criar || projetos[i].renomear || projetos[i].concluir) return true;
   return filaPrimeira() >= 0;
 }
 // Chamar só com as filas vazias: o total do site então já inclui tudo o que foi enviado (RN-03)

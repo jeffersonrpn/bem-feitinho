@@ -72,6 +72,7 @@ A pasta e o arquivo `.ino` precisam manter o mesmo nome.
 ### Telas de Hora do Crochê (`app_cronometro.h`)
 
 - O app abre na lista: projetos em andamento, "Sem projeto" e "+ Novo projeto". O destaque segue o `id` do projeto, porque a lista pode mudar de ordem ao ser atualizada.
+- Na lista, segurar OK em um projeto abre o teclado com o nome dele (UC-25). Segurar OK de novo, ou a tecla OK, guarda; segurar VOLTAR desiste. Depois de 2 segundos sem toque em um projeto, o título passa de "Qual projeto?" para "Segure OK: renomear".
 - No cronômetro, OK inicia e pausa, segurar OK guarda, segurar VOLTAR apaga (só pausado), VOLTAR abre a lista e DIREITA pede para concluir o projeto.
 - Se o projeto da parte aberta saiu da lista no site, o app abre direto no cronômetro, para a parte não ficar sem acesso.
 - A pergunta do cronômetro esquecido é desenhada por `perguntaManter()`, no `.ino`, e cobre qualquer app. Com ou sem resposta, termina no cronômetro.
@@ -98,7 +99,7 @@ Preferences:
 | `estresse` | uma chave por vez que a placa ligou (`0` a `5`), com os campos de `EstRegistro`; `teste`, se o teste está ligado |
 | `site` | `token` e `recusada`, a última parte recusada com `400` |
 
-- Nas marcas, `c` = falta criar no site, `f` = falta concluir no site, `s` = saiu da lista do site com a parte ainda aberta.
+- Nas marcas, `c` = falta criar no site, `n` = falta enviar o nome mudado aqui, `f` = falta concluir no site, `s` = saiu da lista do site com a parte ainda aberta.
 - Até a versão 0.6.2, a fila era um texto só em `cronometro/fila`. `filaMigrar()` converte na primeira vez que a versão nova liga. Não remover.
 - Ao mudar uma gravação, pensar no que acontece se a energia cair entre duas delas. O teste "energia caindo em qualquer gravação" confere isso.
 
@@ -119,6 +120,7 @@ Preferences:
 
 - Em Ajustes > Sync, a pessoa digita o código de 4 dígitos. Depois disso o envio é automático, um pedido por vez, sempre que houver Wi-Fi.
 - Um item só sai da fila quando o site confirma o `id` dele. Após uma falha, a nova tentativa espera de 30 s a 16 min.
+- Os nomes mudados vão depois das partes, para não tirar a vez de uma parte que falhou.
 - A parte que falhou é sempre a próxima a ser enviada. Se outra fosse antes, o total devolvido poderia já incluir a que falhou.
 
 ## Testes
@@ -132,7 +134,7 @@ Preferences:
 
 Conferido com o pacote ESP32 3.3.12, placa "ESP32 Dev Module". O programa tem cerca de 1,40 MB e não cabe na partição padrão (1,31 MB). Na Arduino IDE, usar Ferramentas > Partition Scheme > "Minimal SPIFFS (1.9MB APP with OTA/128KB SPIFFS)". As Preferences ficam na mesma posição, então o Wi-Fi salvo não se perde.
 
-## Contrato com a web (versão 2)
+## Contrato com a web (versão 2.1)
 
 O aparelho cronometra o trabalho, e o site guarda os projetos e o tempo oficial de cada um. O cálculo de preço continua só na web, e o aparelho nunca acessa o Supabase nem recebe chaves dele.
 
@@ -185,10 +187,24 @@ Todos os pedidos, menos o de parear, levam `Authorization: Bearer <token>`. As r
 ```
 
 - `id`: UUID criado no aparelho. Vale como identificador definitivo do projeto.
-- `nome`: temporário, de 1 a 30 caracteres. O aparelho usa `Projeto novo N`, com um contador guardado em Preferences. Não depende do relógio nem do teclado. A pessoa muda o nome no site.
+- `nome`: temporário, de 1 a 30 caracteres. O aparelho usa `Projeto novo N`, com um contador guardado em Preferences. Não depende do relógio nem do teclado. A pessoa muda o nome depois, no aparelho ou no site. Se ela já mudou no aparelho antes do envio, o projeto é criado com o nome novo.
 - O projeto nasce em andamento e do tipo crochê.
 - `201` `{"id": "..."}`: criado. Apaga da fila.
 - `200` `{"id": "..."}`: já existia. O site não altera nada, para não desfazer um nome editado. Apaga da fila.
+
+### Renomear um projeto
+
+`POST /api/dispositivo/projetos/renomear`
+
+```json
+{"id": "0d5f3c52-8a53-4a0e-9a55-1f6f0c3b7a11", "nome": "Manta verde"}
+```
+
+- `nome`: de 1 a 30 caracteres. O aparelho envia no máximo 19, sem `"` nem `\`, sem espaços sobrando e sem acentos.
+- `200` `{"id": "..."}`: renomeado. O aparelho tira a marca, a não ser que a pessoa tenha mudado o nome de novo durante o pedido.
+- `404` `projeto_inexistente`: excluído no site. O aparelho tira a marca.
+- Se `nome` é o que o aparelho já mostra para o projeto (sem acentos e cortado em 19 letras), o site responde `200` e mantém o nome completo.
+- Se o nome mudou nos dois lados, vale o último que chegar ao site. Sem internet, o do aparelho chega quando a conexão volta.
 
 ### Concluir um projeto
 
@@ -233,8 +249,9 @@ O aparelho faz um pedido por vez, sempre nesta ordem:
 
 1. criações de projeto na fila;
 2. partes na fila;
-3. conclusões na fila;
-4. com as três filas vazias, a lista de projetos.
+3. nomes mudados no aparelho;
+4. conclusões na fila;
+5. sem nada pendente, a lista de projetos.
 
 Assim, uma parte nunca chega antes do projeto dela. A lista só é trocada com as filas vazias, então nenhuma parte é contada duas vezes (RN-03) e um projeto recém-criado ou recém-concluído não some nem volta.
 

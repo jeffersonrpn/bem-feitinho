@@ -1,4 +1,4 @@
-// Assistente pessoal v0.10.0
+// Assistente pessoal v0.11.0
 #include "ui.h"
 #include "botoes.h"
 #include "standby.h"
@@ -89,7 +89,7 @@ void diagnostico() {
 
 void setup() {
   Serial.begin(115200);
-  Serial.printf("\nAssistente v0.10.0, motivo do reinicio: %d\n", (int)esp_reset_reason());
+  Serial.printf("\nAssistente v0.11.0, motivo do reinicio: %d\n", (int)esp_reset_reason());
   pinMode(TFT_BLK, OUTPUT);
   digitalWrite(TFT_BLK, HIGH);
   botoesIniciar();

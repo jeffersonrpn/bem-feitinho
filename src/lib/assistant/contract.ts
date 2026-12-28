@@ -22,6 +22,8 @@ export const projectRequestSchema = z.object({
   nome: z.string().trim().min(1).max(30),
 });
 
+export const renameProjectRequestSchema = projectRequestSchema;
+
 export const finishProjectRequestSchema = z.object({
   id: z.guid(),
 });

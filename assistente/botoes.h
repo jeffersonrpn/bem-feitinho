@@ -46,6 +46,11 @@ void botoesTarefa(void*) {
   for (;;) { botoesLer(); vTaskDelay(pdMS_TO_TICKS(5)); }
 }
 bool proximoEvento(Evento* e) { return xQueueReceive(filaBotoes, e, 0) == pdTRUE; }
+// Descansa o processador por até `ms`, ou até o próximo toque, que continua na fila
+void esperarToque(int ms) {
+  Evento e;
+  xQueuePeek(filaBotoes, &e, pdMS_TO_TICKS(ms));
+}
 
 void botoesIniciar() {
   for (int i = 0; i < 4; i++) pinMode(PINOS[i], INPUT_PULLUP);

@@ -4,6 +4,7 @@
 #include "standby.h"
 #include "trabalho.h"
 #include "sincronia.h"
+#include "estresse.h"
 #include "app_ajustes.h"
 #include "app_cronometro.h"
 #include "app_site.h"
@@ -80,9 +81,10 @@ void diagnostico() {
   static unsigned long antes = 0;
   if (millis() - antes < 5000) return;
   antes = millis();
-  Serial.printf("[%lus] app=%d wifi=%d api=%d livre=%u minimo=%u maior=%u\n", antes / 1000, aberto,
-                (int)WiFi.status(), (int)apiEstado, (unsigned)ESP.getFreeHeap(),
-                (unsigned)ESP.getMinFreeHeap(), (unsigned)ESP.getMaxAllocHeap());
+  Serial.printf("[%lus] app=%d wifi=%d api=%d livre=%u minimo=%u maior=%u mhz=%u volta=%lu tempo=%lu\n",
+                antes / 1000, aberto, (int)WiFi.status(), (int)apiEstado, (unsigned)ESP.getFreeHeap(),
+                (unsigned)ESP.getMinFreeHeap(), (unsigned)ESP.getMaxAllocHeap(),
+                (unsigned)getCpuFrequencyMhz(), est.volta, trabSegundos());
 }
 
 void setup() {
@@ -96,6 +98,7 @@ void setup() {
   standbyIniciar();
   wifiIniciar();
   trabIniciar();
+  estIniciar();
   sincIniciar();
   irParaMenu();
   mostrar();
@@ -118,11 +121,20 @@ void tratarBotao(Evento e) {
   } else if (e.b == VOLTAR) irParaMenu();
 }
 
+// Com a tela apagada, 80 MHz e 10 voltas por segundo bastam. O pedido ao site usa a velocidade toda
+void descansar() {
+  static int mhz = 0;
+  int quer = telaApagada && apiEstado == API_LIVRE ? 80 : 240;
+  if (quer != mhz && setCpuFrequencyMhz(quer)) mhz = quer;
+  esperarToque(telaApagada ? 100 : 5);
+}
+
 void loop() {
   trabManter();
   sincManter();
-  wifiManter(wifiOcupado() && aberto == AJUSTES);
+  wifiManter(wifiOcupado() && aberto == AJUSTES, telaApagada);
   bool on = WiFi.status() == WL_CONNECTED;
+  estManter(on);
   if (on != conectadoAntes) {
     conectadoAntes = on;
     if (perguntando) {}  // a pergunta continua na frente
@@ -142,5 +154,5 @@ void loop() {
   standbyManter();
   mostrar();
   diagnostico();
-  if (telaApagada) vTaskDelay(pdMS_TO_TICKS(10));  // sem tela para animar, o processador descansa
+  descansar();
 }

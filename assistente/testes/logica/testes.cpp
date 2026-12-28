@@ -2,6 +2,7 @@
 #include "simulado/Arduino.h"
 #include "site.h"
 #include "../../sincronia.h"
+#include "../../estresse.h"
 
 int falhas = 0, conferidas = 0;
 const char* casoAtual = "";
@@ -23,9 +24,10 @@ void ligar() {  // o que setup() faz, com a RAM zerada
   apiEstado = API_LIVRE;
   tarefa = nullptr;
   trabIniciar();
+  estIniciar();
   sincIniciar();
 }
-void loopUmaVez() { trabManter(); sincManter(); }
+void loopUmaVez() { trabManter(); sincManter(); estManter(WiFi.ligado); }
 void anda(long s) { while (s-- > 0) { agoraMs += 1000; loopUmaVez(); } }
 void assentar() {  // roda até não haver mais pedidos
   for (int i = 0; i < 500; i++) {
@@ -183,6 +185,79 @@ CASO("UC-22: pergunta depois de 1 hora sem toque, apita e pausa sem perder tempo
   trabAlternar();
   anda(4200);
   CONFERE(!trabPergunta() && !trabApito() && trabEstado() == PAUSADO && trabSegundos() == 14430);
+}
+
+// ---------- Teste de estresse ----------
+std::string digitar(const char* s) {
+  Serial.saida = "";
+  Serial.entrada = std::string(s) + "\r\n";
+  loopUmaVez();
+  return Serial.saida;
+}
+bool contem(const std::string& s, const char* t) { return s.find(t) != std::string::npos; }
+
+CASO("UC-22: uma noite sozinho, com o último toque aos 963 s, termina em 5163 s") {
+  novo(true, false);
+  trabAlternar();
+  anda(963);
+  trabTocou();
+  anda(8 * 3600);
+  CONFERE(trabEstado() == PAUSADO && trabSegundos() == 5163);
+  CONFERE(trabAviso() == std::string("Pausado sozinho"));
+  std::string r = digitar("relatorio");
+  CONFERE(contem(r, "(5163 s)") && contem(r, "pausou sozinho: 1") && contem(r, "ainda ligado"));
+}
+CASO("Estresse: 24 horas sem toque, com o Wi-Fi caindo, contam cada segundo") {
+  novo();
+  assentar();
+  trabEscolher(0);
+  digitar("teste");
+  trabAlternar();
+  for (int h = 0; h < 25; h++) {
+    WiFi.ligado = h % 2;
+    anda(3600);
+    assentar();
+    CONFERE(!trabPergunta() && trabSegundos() == (h < 24 ? (h + 1) * 3600ul : 86400ul));
+  }
+  CONFERE(trabEstado() == PAUSADO && estTeste && est.quedas == 13);
+  WiFi.ligado = true;
+  CONFERE(trabGuardar());
+  assentar();
+  CONFERE(noSite() == 86500 && !estTeste && !nvs.dados["estresse"].count("teste"));
+  // Depois do teste, a proteção volta
+  trabAlternar();
+  anda(3601);
+  CONFERE(trabPergunta());
+}
+CASO("Estresse: a energia acaba no meio, e o relatório diz quando e por quê") {
+  agoraMs = 1000;
+  novo(true, false);
+  digitar("teste");
+  trabAlternar();
+  anda(20000);
+  motivoReinicio = 9;
+  agoraMs = 1000;
+  ligar();
+  motivoReinicio = 1;
+  CONFERE(estTeste && trabEstado() == PAUSADO && trabSegundos() >= 19940);
+  std::string r = digitar("relatorio");
+  CONFERE(contem(r, "(teste de estresse)") && contem(r, "TENSAO BAIXA") && contem(r, "ligado: 05:3"));
+  trabAlternar();
+  anda(7200);
+  CONFERE(!trabPergunta() && trabEstado() == RODANDO);
+  digitar("fim");
+  anda(3590);
+  CONFERE(!trabPergunta());
+  anda(20);
+  CONFERE(trabPergunta());
+}
+CASO("Estresse: o diário guarda só as últimas 6 vezes, e outro texto mostra a ajuda") {
+  novo();
+  for (int i = 0; i < 9; i++) ligar();
+  CONFERE(est.n == 10 && nvs.dados["estresse"].size() == 6);
+  std::string r = digitar("relatorio");
+  CONFERE(!contem(r, "Vez 4\n") && contem(r, "Vez 5\n") && contem(r, "Vez 10\n"));
+  CONFERE(contem(digitar("oi"), "Comandos:"));
 }
 
 // ---------- Criar e concluir no aparelho ----------

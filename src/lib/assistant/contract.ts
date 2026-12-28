@@ -13,12 +13,24 @@ export const workSessionRequestSchema = z.object({
   segundos: z.number().int().min(1).max(86_400),
   /** End of the session in Unix seconds (UTC), when the device knows the time. */
   fim: z.number().int().min(0).max(4_102_444_800).optional(),
+  /** Never a reason to refuse a part: a bad value means "Sem projeto". */
+  projeto: z.guid().optional().catch(undefined),
+});
+
+export const projectRequestSchema = z.object({
+  id: z.guid(),
+  nome: z.string().trim().min(1).max(30),
+});
+
+export const finishProjectRequestSchema = z.object({
+  id: z.guid(),
 });
 
 export type DeviceErrorCode =
   | "requisicao_invalida"
   | "codigo_invalido"
   | "token_invalido"
+  | "projeto_inexistente"
   | "erro_interno";
 
 export function deviceError(code: DeviceErrorCode, status: number) {

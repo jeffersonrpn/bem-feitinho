@@ -19,6 +19,7 @@
 #define INPUT_PULLUP 2
 #define OUTPUT 1
 #define HIGH 1
+#define LOW 0
 class __FlashStringHelper;
 typedef bool boolean;
 
@@ -58,7 +59,8 @@ inline void delay(int ms) { relogio += ms; }
 inline void yield() {}
 inline uint32_t esp_random() { return rand() * 2u + 1; }
 inline void pinMode(int, int) {}
-inline void digitalWrite(int, int) {}
+inline int saidas[40];
+inline void digitalWrite(int p, int v) { saidas[p] = v; }
 inline int digitalRead(int p) { return pinos[p]; }
 inline int apitos = 0;
 inline void tone(int, int, int ms) { if (ms > 100) apitos++; }  // os toques duram 30 ms

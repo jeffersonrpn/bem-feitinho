@@ -28,6 +28,7 @@ struct TelaTeste : GFXcanvas16 {
 #undef GFXcanvas16
 
 bool naTela(const char* s) { return tft.texto.find(s) != std::string::npos; }
+bool luz() { return saidas[TFT_BLK]; }
 bool painelIgual() { return !memcmp(painelImagem, tft.getBuffer(), sizeof(painelImagem)); }
 
 void andar(long ms) {

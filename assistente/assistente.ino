@@ -1,6 +1,7 @@
-// Assistente pessoal v0.7.0
+// Assistente pessoal v0.8.0
 #include "ui.h"
 #include "botoes.h"
+#include "standby.h"
 #include "trabalho.h"
 #include "sincronia.h"
 #include "app_ajustes.h"
@@ -8,7 +9,7 @@
 #include "app_site.h"
 #include "app_tela.h"
 
-const int BUZZER = 27, TFT_BLK = 4;
+const int BUZZER = 27;
 
 // ---------- Apps ----------
 struct App {
@@ -63,13 +64,15 @@ void irParaMenu() { aberto = -1; desenharMenu(); }
 // Cronômetro esquecido: a pergunta cobre qualquer app e, com ou sem resposta, termina em Hora do Crochê
 bool perguntando = false;
 void perguntaManter() {
-  if (trabApito()) tone(BUZZER, 1500, 400);
+  bool apito = trabApito();
+  if (apito) tone(BUZZER, 1500, 400);
   if (trabPergunta()) cronDesenharPergunta();
   else if (perguntando) {
     selecionado = aberto = 0;
     cronAbrirTempo();
   }
   perguntando = trabPergunta();
+  if (apito) standbyAcordar();  // já com a pergunta desenhada
 }
 
 // Estado no Monitor Serial (115200) a cada 5 s, para investigar travamentos
@@ -84,12 +87,13 @@ void diagnostico() {
 
 void setup() {
   Serial.begin(115200);
-  Serial.printf("\nAssistente v0.7.0, motivo do reinicio: %d\n", (int)esp_reset_reason());
+  Serial.printf("\nAssistente v0.8.0, motivo do reinicio: %d\n", (int)esp_reset_reason());
   pinMode(TFT_BLK, OUTPUT);
   digitalWrite(TFT_BLK, HIGH);
   botoesIniciar();
   painelIniciar();
   tft.cp437(true);
+  standbyIniciar();
   wifiIniciar();
   trabIniciar();
   sincIniciar();
@@ -131,7 +135,12 @@ void loop() {
   else if (millis() / 500 != menuQuadro) desenharMenu();
   // Trata todos os toques antes de enviar a tela: só a última aparece
   Evento e;
-  while (proximoEvento(&e)) tratarBotao(e);
+  while (proximoEvento(&e)) {
+    if (standbyTocou(e)) trabPresente();
+    else tratarBotao(e);
+  }
+  standbyManter();
   mostrar();
   diagnostico();
+  if (telaApagada) vTaskDelay(pdMS_TO_TICKS(10));  // sem tela para animar, o processador descansa
 }

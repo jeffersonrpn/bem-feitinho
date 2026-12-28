@@ -29,6 +29,7 @@ Tudo fica na raiz da pasta, para aparecer como abas na Arduino IDE.
 - `botoes.h`: pinos e a tarefa que lê os botões a cada 5 ms. O `loop` recebe os toques por `proximoEvento`.
 - `ui.h`: tela, cores e peças comuns (título, cena, painel, rodapé, lista)
 - `desenhos.h`: gatinho, personas, ícones e sala. É gerado por `arte/gerar.py` (`python3 arte/gerar.py`, precisa de Pillow). Não editar à mão.
+- `standby.h`: apaga a tela depois de um tempo sem toque
 - `teclado.h`: teclado na tela
 - `rede.h`: conexão Wi-Fi, sem telas. Não renomear para `wifi.h`, que no Windows se confunde com `WiFi.h`.
 - `trabalho.h`: projetos, cronômetro e fila de partes, sem telas
@@ -55,6 +56,13 @@ A pasta e o arquivo `.ino` precisam manter o mesmo nome.
 - Usar as cores de `ui.h`, não as `ST77XX_*`. O teste de Tela é a exceção.
 - Um texto centralizado tem no máximo 20 letras.
 - Um app novo precisa de um ícone 16x16 e de dois quadros do gato em `arte/gerar.py`. O menu comporta quatro apps.
+
+### Standby (`standby.h`)
+
+- Fica em Ajustes > Standby: 5, 10, 30 ou 60 segundos, ou nunca. Sem escolha, são 30 segundos. Preferences: `standby/seg` (0 = nunca).
+- Apaga a luz (BLK, pino 4), e `mostrar()` deixa de enviar imagens. O resto do `loop` continua: os apps seguem desenhando em `tft`, porque `atualizar` também contém lógica.
+- O toque que acorda é descartado inteiro em `botoes.h`, até o botão ser solto. O `loop` recebe só `ACORDAR`.
+- Cada apito da pergunta do cronômetro esquecido acende a tela. Outro aviso que precise ser visto deve chamar `standbyAcordar()`.
 
 ### Telas de Hora do Crochê (`app_cronometro.h`)
 

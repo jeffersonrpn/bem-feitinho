@@ -18,16 +18,15 @@ int tecTotal() { return strlen(CAMADAS[tecCamada]) + 3; }  // + camada, espaço,
 void tecCelula(int i) {
   int n = strlen(CAMADAS[tecCamada]);
   int x = 1 + (i % 7) * 18, y = 32 + (i / 7) * 16;
-  tft.fillRect(x, y, 17, 15, i == tecPos ? ST77XX_BLUE : ST77XX_BLACK);
-  tft.setTextColor(i < n ? ST77XX_WHITE : ST77XX_YELLOW);
+  tft.fillRect(x, y, 17, 15, i == tecPos ? AMARELO : CREME);
+  tft.setTextColor(i < n ? TINTA : AZUL);
   if (i < n) { tft.setCursor(x + 6, y + 4); tft.print(CAMADAS[tecCamada][i]); }
   else centralizado(i == n ? PROXIMA[tecCamada] : i == n + 1 ? "__" : "OK", x + 9, y + 4);
 }
 void tecCampo() {
-  tft.fillRect(0, 13, 128, 16, ST77XX_BLACK);
-  tft.drawRect(0, 13, 128, 16, ST77XX_WHITE);
-  tft.setTextColor(ST77XX_WHITE);
-  tft.setCursor(4, 17);
+  painel(1, 15, 126, 15, PAPEL);
+  tft.setTextColor(TINTA);
+  tft.setCursor(5, 19);
   int ini = tecTexto.length() > 19 ? tecTexto.length() - 19 : 0;
   tft.print(tecTexto.substring(ini) + "_");
 }

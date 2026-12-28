@@ -6,12 +6,7 @@ int repouso[4];
 bool estavel[4], leitura[4], longoFeito[4];
 unsigned long mudou[4], apertou[4], repetiu[4];
 
-void botoesIniciar() {
-  for (int i = 0; i < 4; i++) pinMode(PINOS[i], INPUT_PULLUP);
-  delay(100);
-  // Não aperte nenhum botão enquanto a placa liga
-  for (int i = 0; i < 4; i++) repouso[i] = digitalRead(PINOS[i]);
-}
+QueueHandle_t filaBotoes;
 
 // K1/K4 repetem ao segurar; K2/K3 distinguem toque curto e longo
 Evento lerEvento() {
@@ -34,4 +29,24 @@ Evento lerEvento() {
     }
   }
   return {NENHUM, false};
+}
+
+// Lê os botões a cada 5 ms em uma tarefa própria. Assim, um toque rápido não se perde
+// enquanto o loop desenha a tela ou espera o Wi-Fi
+void botoesLer() {
+  Evento e = lerEvento();
+  if (e.b != NENHUM) xQueueSend(filaBotoes, &e, 0);
+}
+void botoesTarefa(void*) {
+  for (;;) { botoesLer(); vTaskDelay(pdMS_TO_TICKS(5)); }
+}
+bool proximoEvento(Evento* e) { return xQueueReceive(filaBotoes, e, 0) == pdTRUE; }
+
+void botoesIniciar() {
+  for (int i = 0; i < 4; i++) pinMode(PINOS[i], INPUT_PULLUP);
+  delay(100);
+  // Não aperte nenhum botão enquanto a placa liga
+  for (int i = 0; i < 4; i++) repouso[i] = digitalRead(PINOS[i]);
+  filaBotoes = xQueueCreate(16, sizeof(Evento));
+  xTaskCreate(botoesTarefa, "botoes", 2048, NULL, 2, NULL);
 }

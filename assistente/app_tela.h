@@ -15,7 +15,7 @@ void telaTeste() {
   // Escala de cinza
   for (int i = 0; i < 8; i++) {
     int v = i * 255 / 7;
-    tft.fillRect(i * L / 8, 96, L / 8, A - 96, tft.color565(v, v, v));
+    tft.fillRect(i * L / 8, 96, L / 8, A - 96, painelSt.color565(v, v, v));
   }
   // Cruz central (contorno preto para aparecer sobre qualquer cor)
   int cx = L / 2, cy = A / 2;

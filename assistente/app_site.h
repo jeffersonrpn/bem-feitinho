@@ -22,7 +22,8 @@ int siteDigito = 0;
 unsigned long siteFalha = 0, siteEspera = 0;  // nova tentativa após uma falha
 const char* siteLinha1 = "";
 const char* siteLinha2 = "";
-uint16_t siteCor = ST77XX_WHITE;
+uint16_t siteCor = TINTA;
+unsigned long siteQuadro = 0;
 
 void siteIniciar() {
   sitePrefs.begin("site", false);
@@ -31,44 +32,76 @@ void siteIniciar() {
 }
 
 // ---------- Telas ----------
+// O visor do gato projeta um feixe com o alvo; o sinal no centro mostra o estado
+void siteCena(char sinal, uint16_t cor, bool animado) {
+  int f = animado ? siteQuadro % 4 : 0;
+  cena("Sync", 56);
+  tft.fillTriangle(44, 37, 127, 17, 127, 63, FEIXE);
+  gato(siteQuadro % 2 ? SYNC_1 : SYNC_0, 0, 17);
+  // Cantos do alvo
+  const int cx = 101, cy = 40, m = 14 + f % 2;
+  for (int i = 0; i < 4; i++) {
+    int sx = i % 2 ? 1 : -1, sy = i / 2 ? 1 : -1;
+    int x = cx + sx * m, y = cy + sy * m;
+    tft.fillRect(sx > 0 ? x - 6 : x, sy > 0 ? y - 1 : y, 7, 2, AZUL);
+    tft.fillRect(sx > 0 ? x - 1 : x, sy > 0 ? y - 6 : y, 2, 7, AZUL);
+  }
+  if (animado) {
+    // Losangos viajando pelo feixe
+    for (int i = 0; i < 3; i++) {
+      int x = 66 + (i * 22 + f * 6) % 60, y = cy + (i - 1) * (x - 44) / 6;
+      tft.drawLine(x - 3, y, x, y - 3, AZUL); tft.drawLine(x, y - 3, x + 3, y, AZUL);
+      tft.drawLine(x + 3, y, x, y + 3, AZUL); tft.drawLine(x, y + 3, x - 3, y, AZUL);
+    }
+  } else {
+    tft.fillCircle(cx, cy, 9, cor);
+    sinalizar(sinal, cx, cy, PAPEL);
+  }
+  painel(2, 67, 124, 45, PAPEL);
+  tft.setTextColor(TINTA);
+}
 void siteDesenhar() {
   siteMudou = false;
-  titulo("Site");
+  siteQuadro = millis() / 300;
   if (siteTela == SITE_AVISO) {
+    siteCena(siteCor == VERDE ? 'v' : '!', siteCor, false);
     tft.setTextColor(siteCor);
-    centralizado(siteLinha1, 64, 45);
-    tft.setTextColor(ST77XX_WHITE);
-    centralizado(siteLinha2, 64, 62);
+    centralizado(siteLinha1, 64, 78);
+    tft.setTextColor(TINTA);
+    centralizado(siteLinha2, 64, 94);
     rodape("", "VOLTA", "OK", "");
   } else if (siteTela == SITE_ESPERA) {
-    centralizado("Pareando...", 64, 50);
+    siteCena(' ', AZUL, true);
+    centralizado("Pareando...", 64, 86);
     rodape("", "VOLTA", "", "");
   } else if (siteTela == SITE_CODIGO) {
-    centralizado("Codigo do site", 64, 24);
-    const int x0 = 64 - SITE_DIGITOS * 6;
+    siteCena('?', AZUL, false);
+    centralizado("Codigo do site", 64, 72);
+    const int x0 = 64 - SITE_DIGITOS * 9;
     tft.setTextSize(2);
     for (int i = 0; i < SITE_DIGITOS; i++) {
-      tft.setTextColor(i == siteDigito ? ST77XX_YELLOW : ST77XX_WHITE);
-      tft.setCursor(x0 + i * 12, 48);
+      painel(x0 + i * 18, 84, 17, 23, i == siteDigito ? AMARELO : CREME);
+      tft.setTextColor(TINTA);
+      tft.setCursor(x0 + i * 18 + 4, 88);
       tft.print(siteCodigo[i]);
     }
     tft.setTextSize(1);
-    tft.fillRect(x0 + siteDigito * 12, 66, 10, 2, ST77XX_YELLOW);
     rodape("-", "VOLTA", "OK", "+");
   } else {
     unsigned long total;
     char l[24];
-    bool pareado = siteToken.length() > 0;
-    tft.setTextColor(pareado ? ST77XX_GREEN : ST77XX_YELLOW);
-    centralizado(pareado ? "Pareado" : "Nao pareado", 64, 24);
-    tft.setTextColor(ST77XX_WHITE);
+    bool pareado = siteToken.length() > 0, enviando = sitePedido == PED_SESSAO;
     int n = cronQuantas(&total);
+    bool falhou = siteFalhou && n && !enviando;
+    uint16_t cor = enviando ? AZUL : pareado && !falhou ? VERDE : AMBAR;
+    siteCena(!pareado ? '?' : falhou ? '!' : 'v', cor, enviando);
+    tft.setTextColor(cor);
+    centralizado(enviando ? "Enviando..." : !pareado ? "Nao pareado" : falhou ? "Tentara de novo" : "Pareado", 64, 71);
+    tft.setTextColor(TINTA);
     snprintf(l, sizeof(l), "Para enviar: %d", n);
-    centralizado(l, 64, 42);
-    if (sitePedido == PED_SESSAO) centralizado("Enviando...", 64, 60);
-    else if (siteFalhou && n) centralizado("Tentara de novo", 64, 60);
-    centralizado(pareado ? "OK: enviar agora" : "OK: digitar codigo", 64, 80);
-    if (pareado) centralizado("Segure OK: parear", 64, 94);
+    centralizado(l, 64, 81);
+    centralizado(pareado ? "OK: enviar agora" : "OK: digitar codigo", 64, 92);
+    if (pareado) centralizado("Segure OK: parear", 64, 102);
     rodape("", "VOLTA", "OK", "");
   }
 }
@@ -89,12 +122,12 @@ void siteRespostaParear() {
   if (apiStatus == 201 && token.length()) {
     siteToken = token;
     siteTentarJa();
-    if (sitePrefs.putString("token", token) > 0) siteAviso("Pareado!", "Envio automatico", ST77XX_GREEN);
-    else siteAviso("Pareado!", "Mas nao foi salvo", ST77XX_YELLOW);
+    if (sitePrefs.putString("token", token) > 0) siteAviso("Pareado!", "Envio automatico", VERDE);
+    else siteAviso("Pareado!", "Mas nao foi salvo", AMBAR);
   } else if (erro == "codigo_invalido" || erro == "requisicao_invalida")
-    siteAviso("Codigo invalido", "Gere outro no site", ST77XX_RED);
-  else if (apiStatus < 0) siteAviso("Sem conexao", "Tente de novo", ST77XX_RED);
-  else siteAviso("Falha no site", "Gere outro codigo", ST77XX_RED);
+    siteAviso("Codigo invalido", "Gere outro no site", VERMELHO);
+  else if (apiStatus < 0) siteAviso("Sem conexao", "Tente de novo", VERMELHO);
+  else siteAviso("Falha no site", "Gere outro codigo", VERMELHO);
 }
 void siteRespostaSessao() {
   String erro = apiCampo("erro");
@@ -111,7 +144,7 @@ void siteRespostaSessao() {
     siteToken = "";
     sitePrefs.remove("token");
     // Não interrompe quem já está digitando ou enviando um código novo
-    if (siteTela == SITE_STATUS) siteAviso("Pareamento desfeito", "Pareie de novo", ST77XX_YELLOW);
+    if (siteTela == SITE_STATUS) siteAviso("Pareamento desfeito", "Pareie de novo", AMBAR);
   } else {
     // 30 s, 1 min, 2 min... até 16 min
     siteEspera = siteEspera == 0 ? 30000 : siteEspera < 960000 ? siteEspera * 2 : siteEspera;
@@ -133,7 +166,7 @@ void siteManter() {
   bool on = WiFi.status() == WL_CONNECTED;
   if (siteParear) {
     siteParear = false;
-    if (!on) { siteAviso("Sem Wi-Fi", "Veja em Ajustes", ST77XX_RED); return; }
+    if (!on) { siteAviso("Sem Wi-Fi", "Veja em Ajustes", VERMELHO); return; }
     sitePedido = PED_PAREAR;
     apiEnviar("/api/dispositivo/parear", "{\"codigo\":\"" + String(siteCodigo) + "\"}", "");
     return;
@@ -183,5 +216,5 @@ bool siteEvento(Evento e) {
   return true;
 }
 void siteAtualizar() {
-  if (siteMudou) siteDesenhar();
+  if (siteMudou || millis() / 300 != siteQuadro) siteDesenhar();
 }

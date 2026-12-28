@@ -12,7 +12,8 @@ String cronId;    // uuid da sessão atual; vazio = nenhuma
 bool cronRodando = false;
 unsigned long cronAcumulado = 0, cronDesde = 0;  // ms
 unsigned long cronFim = 0;  // fim do trabalho em segundos Unix; 0 = relógio sem acerto
-unsigned long cronDesenhado = 0;
+unsigned long cronDesenhado = 0, cronQuadro = 0;
+const char* cronAviso = "";  // falha ao guardar, até o próximo botão
 unsigned int cronDesenhadoFila = 0;
 bool cronDesenhadoRodando = false;
 
@@ -85,34 +86,45 @@ void cronManter() {
   if (cronRodando && millis() - cronDesde >= 60000) cronGravar();
 }
 
-void cronTempo() {
-  unsigned long s = cronDesenhado = cronSegundos();
-  char t[16];
-  snprintf(t, sizeof(t), "%02lu:%02lu:%02lu", s / 3600, s / 60 % 60, s % 60);
-  tft.setTextSize(2);
-  tft.setTextColor(cronRodando ? ST77XX_GREEN : ST77XX_WHITE, ST77XX_BLACK);
-  tft.setCursor(64 - (int)strlen(t) * 6, 34);
-  tft.print(t);
-  tft.setTextSize(1);
-  tft.setTextColor(ST77XX_WHITE);
-}
 void cronDesenhar() {
+  unsigned long s = cronDesenhado = cronSegundos();
+  bool pausado = !cronRodando && cronId.length();
   cronDesenhadoRodando = cronRodando;
   cronDesenhadoFila = cronFila.length();
-  titulo("Cron\x93metro");
-  cronTempo();
-  if (cronRodando) centralizado("Trabalhando", 64, 58);
-  else if (cronId.length()) {
-    centralizado("Pausado", 64, 56);
-    centralizado("Segure OK: guardar", 64, 70);
-    centralizado("Segure VOLTA: apagar", 64, 82);
-  } else centralizado("OK para iniciar", 64, 58);
+  cronQuadro = millis() / 250;
+  cena("Hora do Croch\x88", 62);
+  const uint8_t* passos[4] = {CROCHE_0, CROCHE_1, CROCHE_2, CROCHE_1};
+  gato(pausado ? CROCHE_PAUSA : passos[cronRodando ? cronQuadro % 4 : 0], 35, 33);
+  if (pausado) {
+    tft.setTextColor(ROXO);
+    centralizado("z", 92, 45);
+    centralizado("Z", 99, 39);
+  }
+  // Tempo, com o sinal de rodando ou pausado ao lado
+  char t[24];
+  snprintf(t, sizeof(t), "%02lu:%02lu:%02lu", s / 3600, s / 60 % 60, s % 60);
+  painel(2, 17, 124, 20, PAPEL);
+  if (cronRodando) tft.fillTriangle(6, 23, 6, 31, 11, 27, VERDE);
+  else if (pausado) { tft.fillRect(6, 23, 2, 9, AMBAR); tft.fillRect(10, 23, 2, 9, AMBAR); }
+  tft.setTextSize(2);
+  tft.setTextColor(cronRodando ? VERDE : TINTA);
+  tft.setCursor(65 - (int)strlen(t) * 6, 20);
+  tft.print(t);
+  tft.setTextSize(1);
+  tft.setTextColor(TINTA);
+  if (cronAviso[0]) {
+    tft.setTextColor(VERMELHO);
+    centralizado(cronAviso, 64, 90);
+    tft.setTextColor(TINTA);
+  } else if (cronRodando) centralizado("Crochetando...", 64, 90);
+  else if (pausado) {
+    centralizado("Segure OK: guardar", 64, 86);
+    centralizado("Segure VOLTA: apagar", 64, 95);
+  } else centralizado("OK para iniciar", 64, 90);
   unsigned long total;
   int n = cronQuantas(&total);
-  char l[24];
-  snprintf(l, sizeof(l), "Na fila: %d (%luh%02lu)", n, total / 3600, total / 60 % 60);
-  tft.setTextColor(ST77XX_CYAN);
-  centralizado(l, 64, 100);
+  snprintf(t, sizeof(t), "Na fila: %d (%luh%02lu)", n, total / 3600, total / 60 % 60);
+  centralizado(t, 64, 104);
   rodape("", "VOLTA", cronRodando ? "PAUSA" : "OK", "");
 }
 void cronEntrar() { cronDesenhar(); }
@@ -120,19 +132,15 @@ void cronEntrar() { cronDesenhar(); }
 void cronGuardar() {
   unsigned long total;
   if (cronQuantas(&total) >= CRON_MAX) {
+    cronAviso = "Memoria cheia";
     cronDesenhar();
-    tft.fillRect(0, 54, 128, 40, ST77XX_BLACK);
-    tft.setTextColor(ST77XX_RED);
-    centralizado("Memoria cheia", 64, 62);
     return;
   }
   String nova = cronFila + cronId + "," + String(cronSegundos()) +
                 (cronFim ? "," + String(cronFim) : String("")) + "\n";
   if (cronPrefs.putString("fila", nova) == 0) {
+    cronAviso = "Falha ao guardar";
     cronDesenhar();
-    tft.fillRect(0, 54, 128, 40, ST77XX_BLACK);
-    tft.setTextColor(ST77XX_RED);
-    centralizado("Falha ao guardar", 64, 62);
     return;
   }
   cronFila = nova;
@@ -141,6 +149,7 @@ void cronGuardar() {
 }
 // Retorna false para sair do app; o tempo continua correndo fora dele
 bool cronEvento(Evento e) {
+  cronAviso = "";
   if (e.b == VOLTAR) {
     if (!e.longo) return false;
     if (!cronRodando && cronId.length()) { cronZerar(); cronDesenhar(); }
@@ -161,5 +170,5 @@ bool cronEvento(Evento e) {
 }
 void cronAtualizar() {
   if (cronRodando != cronDesenhadoRodando || cronFila.length() != cronDesenhadoFila) cronDesenhar();
-  else if (cronRodando && cronSegundos() != cronDesenhado) cronTempo();
+  else if (cronRodando && (cronSegundos() != cronDesenhado || millis() / 250 != cronQuadro)) cronDesenhar();
 }

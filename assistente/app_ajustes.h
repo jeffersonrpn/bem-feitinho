@@ -7,35 +7,57 @@ TelaAj aj, depoisAviso;
 int ajSel, nRedes;
 String redes[21], ssid, senha;
 bool aberta[21], redeAberta;
-unsigned long ultimoPonto;
+unsigned long ultimoPonto, ajQuadro;
 
 bool wifiOcupado() { return aj >= AJ_BUSCA && aj <= AJ_CONECTA; }
+
+// Gato com um balão ao lado e o texto embaixo
+void ajCena(uint16_t cor) {
+  cena("Wi-Fi", 56);
+  gato(AJUSTES_0, 4, 17);
+  painel(72, 21, 50, 30, cor);
+  tft.fillTriangle(66, 46, 73, 38, 73, 45, cor);
+  tft.drawLine(66, 46, 72, 38, TINTA);
+  tft.drawLine(66, 46, 72, 45, TINTA);
+  painel(2, 67, 124, 45, PAPEL);
+  tft.setTextColor(TINTA);
+}
+void ajPontos() {
+  int p = (millis() / 250) % 4;
+  for (int i = 0; i < 4; i++) tft.fillCircle(82 + i * 10, 36, 3, i == p ? AZUL : FEIXE);
+}
 
 void aviso(const char* l1, const String& l2, uint16_t cor, TelaAj volta) {
   aj = AJ_AVISO;
   depoisAviso = volta;
-  titulo("Wi-Fi");
-  tft.fillCircle(64, 40, 12, cor);
+  ajCena(cor);
+  sinalizar(cor == VERDE ? 'v' : '!', 97, 36, PAPEL);
   tft.setTextColor(cor);
-  centralizado(l1, 64, 62);
-  tft.setTextColor(ST77XX_WHITE);
-  centralizado(l2.substring(0, 21).c_str(), 64, 80);
+  centralizado(l1, 64, 78);
+  tft.setTextColor(TINTA);
+  centralizado(l2.substring(0, 20).c_str(), 64, 94);
   rodape("", "VOLTA", "OK", "");
 }
 void esperando(const char* msg, const String& detalhe) {
-  titulo("Wi-Fi");
-  centralizado(msg, 64, 45);
-  centralizado(detalhe.substring(0, 21).c_str(), 64, 62);
+  ajCena(PAPEL);
+  ajPontos();
+  centralizado(msg, 64, 78);
+  centralizado(detalhe.substring(0, 20).c_str(), 64, 94);
   rodape("", "CANCELA", "", "");
 }
 void ajDesenhar() {
+  ajQuadro = millis() / 500;
+  const uint8_t* g = ajQuadro % 2 ? AJUSTES_1 : AJUSTES_0;
   if (aj == AJ_MENU) {
-    String it[] = {"Wi-Fi"};
-    lista("Ajustes", it, 1, ajSel);
+    cena("Ajustes", 70);
+    gato(g, 35, 30);
+    item(90, "Wi-Fi", true);
+    rodape("", "VOLTA", "OK", "");
   } else if (aj == AJ_WIFI) {
     bool on = WiFi.status() == WL_CONNECTED;
     String it[] = {"Buscar redes", "Status", ssidSalvo.length() ? "Esquecer rede" : "(nenhuma salva)"};
     lista(on ? "Wi-Fi: conectado" : "Wi-Fi: desconectado", it, 3, ajSel);
+    gato(g, 35, 72, 41);  // espia por cima dos botões
   } else if (aj == AJ_REDES) lista("Escolha a rede", redes, nRedes, ajSel);
 }
 void ajIr(TelaAj t) { aj = t; ajSel = 0; ajDesenhar(); }
@@ -48,7 +70,7 @@ void buscar() {
   inicio = millis();
   esperando("Buscando redes", "");
   if (WiFi.scanNetworks(true) == WIFI_SCAN_FAILED)
-    aviso("Falha na busca", "Tente novamente", ST77XX_RED, AJ_WIFI);
+    aviso("Falha na busca", "Tente novamente", VERMELHO, AJ_WIFI);
 }
 void conectar() {
   aj = AJ_CONECTA;
@@ -74,7 +96,7 @@ bool ajEvento(Evento e) {
       senha = tecTexto;
       // em "Outra rede", senha vazia significa rede aberta
       if (senha.length() > 0 && senha.length() < 8)
-        aviso("Senha invalida", "Minimo 8 caracteres", ST77XX_RED, AJ_SENHA);
+        aviso("Senha invalida", "Minimo 8 caracteres", VERMELHO, AJ_SENHA);
       else conectar();
     }
     return true;
@@ -103,13 +125,13 @@ bool ajEvento(Evento e) {
     else if (aj == AJ_WIFI && ajSel == 0) buscar();
     else if (aj == AJ_WIFI && ajSel == 1) {
       if (WiFi.status() == WL_CONNECTED)
-        aviso(WiFi.SSID().substring(0, 21).c_str(), WiFi.localIP().toString(), ST77XX_GREEN, AJ_WIFI);
-      else aviso("Desconectado", ssidSalvo.length() ? "Salva: " + ssidSalvo : String("Nenhuma rede salva"), ST77XX_YELLOW, AJ_WIFI);
+        aviso(WiFi.SSID().substring(0, 21).c_str(), WiFi.localIP().toString(), VERDE, AJ_WIFI);
+      else aviso("Desconectado", ssidSalvo.length() ? "Salva: " + ssidSalvo : String("Nenhuma rede salva"), AMBAR, AJ_WIFI);
     } else if (aj == AJ_WIFI && ssidSalvo.length()) {
       prefs.clear();
       ssidSalvo = senhaSalva = "";
       WiFi.disconnect();
-      aviso("Rede esquecida", "", ST77XX_GREEN, AJ_WIFI);
+      aviso("Rede esquecida", "", VERDE, AJ_WIFI);
     } else if (aj == AJ_REDES) {
       if (ajSel == nRedes - 1) { aj = AJ_NOME; tecladoAbrir("Nome da rede", 32); return true; }
       ssid = redes[ajSel];
@@ -138,14 +160,14 @@ void ajAtualizar() {
       redes[nRedes++] = "Outra rede...";
       ajIr(AJ_REDES);
     } else if (q == WIFI_SCAN_FAILED || millis() - inicio > 15000)
-      aviso("Falha na busca", "Tente novamente", ST77XX_RED, AJ_WIFI);
+      aviso("Falha na busca", "Tente novamente", VERMELHO, AJ_WIFI);
   } else if (aj == AJ_CONECTA) {
     if (WiFi.status() == WL_CONNECTED) {
       ssidSalvo = ssid;
       senhaSalva = senha;
       bool ok = prefs.putString("ssid", ssid) > 0;
       prefs.putString("senha", senha);
-      aviso("Conectado!", ok ? ssid : String("Mas nao foi salva"), ST77XX_GREEN, AJ_WIFI);
+      aviso("Conectado!", ok ? ssid : String("Mas nao foi salva"), VERDE, AJ_WIFI);
       return;
     }
     int m = motivo;
@@ -153,14 +175,12 @@ void ajAtualizar() {
     bool sumiu = m == 201;
     if (senhaRuim || (millis() - inicio > 3000 && sumiu) || millis() - inicio > 15000) {
       WiFi.disconnect();
-      if (senhaRuim) aviso("Senha invalida?", "OK: digitar de novo", ST77XX_RED, AJ_SENHA);
-      else if (sumiu) aviso("Rede nao encontrada", "Verifique o sinal 2.4G", ST77XX_RED, AJ_WIFI);
-      else aviso("Nao conectou", "Tempo esgotado", ST77XX_RED, AJ_WIFI);
+      if (senhaRuim) aviso("Senha invalida?", "OK: digitar de novo", VERMELHO, AJ_SENHA);
+      else if (sumiu) aviso("Rede nao encontrada", "Veja o sinal 2.4G", VERMELHO, AJ_WIFI);
+      else aviso("Nao conectou", "Tempo esgotado", VERMELHO, AJ_WIFI);
     } else if (millis() - ultimoPonto > 250) {
       ultimoPonto = millis();
-      int p = (millis() / 250) % 5;
-      for (int i = 0; i < 5; i++)
-        tft.fillCircle(40 + i * 12, 86, 3, i == p ? ST77XX_CYAN : ST77XX_BLUE);
+      ajPontos();
     }
-  }
+  } else if ((aj == AJ_MENU || aj == AJ_WIFI) && millis() / 500 != ajQuadro) ajDesenhar();
 }

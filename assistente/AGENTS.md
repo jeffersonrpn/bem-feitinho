@@ -15,9 +15,11 @@ Esta pasta é o firmware do assistente pessoal. O resto do repositório é a apl
 | Item | Ligação |
 | --- | --- |
 | Placa | ESP32 (o modelo exato não está no código) |
-| Tela | ST7735 1.44", 128x128: CS 5, DC 16, RES 17, BLK 4 |
+| Tela | ST7735 1.44", 128x128: CS 5, DC 16, RES 17, BLK 4, SCL 18, SDA 23 (SPI padrão da placa) |
 | Botões | K1 = 32 (direita), K2 = 33 (confirmar), K3 = 25 (voltar), K4 = 26 (esquerda) |
 | Buzzer | 27 |
+
+`PINAGEM.md` é o guia de solda, com todos os fios e a energia. Ao mudar um pino no código, atualizar os dois.
 
 Bibliotecas: Adafruit GFX, Adafruit ST7735; WiFi e Preferences vêm com o pacote ESP32.
 

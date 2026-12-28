@@ -18,7 +18,7 @@ import {
   Typography,
 } from "@mui/material";
 
-import { deleteWorkSession, getWorkSessions } from "@/app/actions/assistant";
+import { deleteWorkSession, getWorkSessions } from "@/app/actions/work-sessions";
 import type { WorkTimeConfig } from "@/domain/calculators/types";
 import {
   formatDuration,

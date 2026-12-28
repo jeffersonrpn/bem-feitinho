@@ -3,7 +3,6 @@ import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import ArrowForwardRoundedIcon from "@mui/icons-material/ArrowForwardRounded";
 import CalendarTodayRoundedIcon from "@mui/icons-material/CalendarTodayRounded";
 import HomeRoundedIcon from "@mui/icons-material/HomeRounded";
-import PaymentsRoundedIcon from "@mui/icons-material/PaymentsRounded";
 import WorkOutlineRoundedIcon from "@mui/icons-material/WorkOutlineRounded";
 import {
   Box,
@@ -21,6 +20,7 @@ import {
 import { redirect } from "next/navigation";
 
 import { DeleteCalculationButton } from "./DeleteCalculationButton";
+import { ProjectsNav } from "@/components/Projects/ProjectsNav";
 import { calculators } from "@/domain/calculators";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -125,7 +125,7 @@ export default async function HistoryPage({ searchParams }: HistoryPageProps) {
         <Stack spacing={2.5}>
           <Box>
             <Typography variant="h2" component="h1">
-              Seus projetos
+              Cálculos salvos
             </Typography>
             <Typography color="text.secondary" sx={{ mt: 0.75 }}>
               Entre com o Google para acessar os cálculos que você salvou.
@@ -167,9 +167,10 @@ export default async function HistoryPage({ searchParams }: HistoryPageProps) {
   return (
     <Container maxWidth="sm" className="history-page">
       <Stack spacing={2}>
+        <ProjectsNav current="/historico" />
         <Box>
           <Typography variant="h2" component="h1">
-            Seus projetos
+            Cálculos salvos
           </Typography>
           <Typography color="text.secondary" sx={{ mt: 0.5 }}>
             {totalCount === 1
@@ -216,13 +217,13 @@ export default async function HistoryPage({ searchParams }: HistoryPageProps) {
               <WorkOutlineRoundedIcon color="action" fontSize="large" />
               <Typography variant="h6">
                 {selectedCalculatorId
-                  ? "Nenhum projeto deste tipo"
+                  ? "Nenhum cálculo deste tipo"
                   : "Seu histórico começa aqui"}
               </Typography>
               <Typography color="text.secondary">
                 {selectedCalculatorId
                   ? "Ainda não há cálculos salvos para este tipo de trabalho."
-                  : "Salve um cálculo para encontrar seus projetos nesta lista."}
+                  : "Salve um cálculo para encontrá-lo nesta lista."}
               </Typography>
               {selectedCalculatorId && (
                 <Button href="/historico" sx={{ mt: 1 }}>

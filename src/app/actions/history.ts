@@ -34,6 +34,5 @@ export async function deleteCalculation(calculationId: string) {
     throw new Error("Projeto não encontrado.");
   }
 
-  revalidatePath("/historico");
-  revalidatePath(`/historico/${calculationId}`);
+  revalidatePath("/", "layout");
 }

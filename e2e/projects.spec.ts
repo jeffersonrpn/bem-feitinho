@@ -1,20 +1,36 @@
 import { randomUUID } from "node:crypto";
 
+import type { Page } from "@playwright/test";
+
 import { Account, button, choose, confirm, expect, test } from "./support";
 
 const PROJECT_URL = /\/projetos\/[0-9a-f]{8}-/;
+
+/** Saves a price of 4 hours of crochet, without a project. */
+async function saveLoosePrice(page: Page, name: string) {
+  await page.goto("/calculadora/croche");
+  await page.getByLabel(/Tempo total/).fill("240");
+  await page.getByLabel(/Complexidade/).fill("3");
+  await button(page, "Calcular preço").click();
+  await page.waitForURL(/resultado/);
+  await button(page, "Salvar este cálculo").click();
+  await page.getByRole("textbox", { name: "Nome do projeto" }).fill(name);
+  await confirm(page, "Salvar cálculo");
+}
 
 test("UC-01: cria um projeto com total zero, e ele chega ao aparelho", async ({
   page,
   account,
 }) => {
-  await page.goto("/projetos");
-  await button(page, "Novo projeto").click();
-  await button(page, "Criar projeto").click();
+  await page.goto("/");
+  await button(page, "+ Novo projeto").click();
+  await button(page, "Pôr na mesa").click();
   await expect(page.getByText("Informe um nome")).toBeVisible();
 
-  await page.getByLabel("Nome do projeto").fill('Tapete "João" 🧶');
-  await button(page, "Criar projeto").click();
+  await page.getByLabel("Como vai se chamar?").fill('Tapete "João" 🧶');
+  await button(page, "Pôr na mesa").click();
+  await expect(page.getByText("Ainda não começou")).toBeVisible();
+  await page.getByRole("link", { name: /Tapete "João"/ }).click();
   await page.waitForURL(PROJECT_URL);
 
   await expect(
@@ -30,17 +46,10 @@ test("UC-02 UC-21: cria um projeto de um cálculo e compara o tempo com o preço
   page,
   account,
 }) => {
-  await page.goto("/calculadora/croche");
-  await page.getByLabel(/Tempo total/).fill("240");
-  await page.getByLabel(/Complexidade/).fill("3");
-  await button(page, "Calcular preço").click();
-  await page.waitForURL(/resultado/);
-  await button(page, "Salvar este cálculo").click();
-  await page.getByRole("textbox", { name: "Nome do projeto" }).fill("Manta azul");
-  await confirm(page, "Salvar cálculo");
+  await saveLoosePrice(page, "Manta azul");
 
-  await page.goto("/historico");
-  await page.getByRole("link", { name: /Ver detalhes de Manta azul/ }).click();
+  await page.getByRole("link", { name: "Ver preços guardados" }).click();
+  await page.getByRole("link", { name: /Manta azul/ }).click();
   await button(page, "Criar projeto deste cálculo").click();
   await page.waitForURL(PROJECT_URL);
   await expect(page.getByRole("heading", { name: "Manta azul" })).toBeVisible();
@@ -63,17 +72,19 @@ test("UC-03: lista os projetos por uso, com totais e filtro", async ({
   await account.addPart(1800, blanket);
   await account.addPart(600);
 
-  await page.goto("/projetos");
+  await page.goto("/");
   const names = page.getByRole("heading", { name: /^(Manta|Gorro)$/ });
   await expect(names).toHaveText(["Manta", "Gorro"]);
-  await expect(page.getByText("1 h 30 min")).toBeVisible();
-  await expect(page.getByText("Sem projeto: 1 parte")).toBeVisible();
+  await expect(page.getByText("1 h 30 min de trabalho")).toBeVisible();
+  await expect(
+    page.getByText("10 min sem projeto. De qual é?"),
+  ).toBeVisible();
 
   await account.device("projetos/concluir", { id: blanket });
-  await page.goto("/projetos");
+  await page.goto("/");
   await expect(names).toHaveText(["Gorro"]);
-  await page.goto("/projetos?situacao=concluidos");
-  await expect(names).toHaveText(["Manta"]);
+  await page.getByText("Projetos prontos (1)").click();
+  await expect(names).toHaveText(["Gorro", "Manta"]);
 });
 
 test("UC-04: renomeia um projeto criado no aparelho", async ({
@@ -128,8 +139,8 @@ test("UC-06: excluir um projeto mantém as partes, sem projeto", async ({
   await page.goto(`/projetos/${id}`);
   await button(page, "Excluir").click();
   await page.getByRole("dialog").getByRole("button", { name: "Excluir" }).click();
-  await page.waitForURL(/\/projetos$/);
-  await expect(page.getByText("Sem projeto: 1 parte")).toBeVisible();
+  await page.waitForURL("/");
+  await expect(page.getByText("1 h sem projeto. De qual é?")).toBeVisible();
 
   const finish = await account.device("projetos/concluir", { id });
   expect(finish).toEqual({ status: 404, body: { erro: "projeto_inexistente" } });
@@ -167,6 +178,70 @@ test("UC-17 UC-18: move partes, e os totais dos dois projetos mudam", async ({
     ({ nome, segundos }) => [nome, segundos],
   );
   expect(Object.fromEntries(totals)).toEqual({ Manta: 3600, Gorro: 6000 });
+});
+
+test("UC-17: o início pergunta de qual projeto é a parte, e dá para desfazer", async ({
+  page,
+  account,
+}) => {
+  await account.createProject("Manta");
+  await account.addPart(600);
+  const total = async () => (await account.deviceProjects())[0].segundos;
+  await page.goto("/");
+
+  await button(page, "Manta").click();
+  await expect(page.getByText("10 min de trabalho")).toBeVisible();
+  await expect(page.getByText(/De qual é/)).toHaveCount(0);
+  expect(await total()).toBe(600);
+
+  await button(page, "Desfazer").click();
+  await expect(page.getByText("10 min sem projeto. De qual é?")).toBeVisible();
+  expect(await total()).toBe(0);
+});
+
+test("Início: os links antigos abrem a lista certa, e um cálculo pode ser removido", async ({
+  page,
+  account,
+}) => {
+  await saveLoosePrice(page, "Manta azul");
+  const id = await account.createProject("Gorro");
+  await account.device("projetos/concluir", { id });
+
+  await page.goto("/projetos?situacao=concluidos");
+  await expect(page.getByRole("link", { name: /Gorro/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Manta azul/ })).toHaveCount(0);
+
+  await page.goto("/historico");
+  await page.getByRole("link", { name: /Manta azul/ }).click();
+  await button(page, "Remover cálculo").click();
+  await confirm(page, "Remover");
+  await page.waitForURL(/ver=precos/);
+  await expect(
+    page.getByRole("heading", { name: "Na sua mesa" }),
+  ).toBeVisible();
+  await expect(page.getByText("Manta azul")).toHaveCount(0);
+});
+
+test("Início: depois do login, volta ao cálculo que estava sendo salvo", async ({
+  page,
+}) => {
+  await page.goto("/assistente");
+  await page.evaluate(() =>
+    sessionStorage.setItem(
+      "bem-feitinho:pending-calculation",
+      JSON.stringify({
+        calculatorId: "crochet",
+        values: { complexity: 3, totalTime: 2 },
+        adjustedTotal: 80,
+        priceSource: "manual",
+        projectName: "Cachecol",
+      }),
+    ),
+  );
+  await page.goto("/");
+  await expect(button(page, "Cálculo salvo")).toBeVisible();
+  await page.goto("/historico");
+  await expect(page.getByRole("link", { name: /Cachecol.*80,00/ })).toBeVisible();
 });
 
 test("UC-19: adiciona, corrige e remove uma parte", async ({
@@ -264,11 +339,12 @@ test("Tatuagem: o projeto usa sessões e não aparece no aparelho", async ({
   page,
   account,
 }) => {
-  await page.goto("/projetos");
-  await button(page, "Novo projeto").click();
-  await page.getByLabel("Nome do projeto").fill("Dragão");
-  await choose(page, "Tatuagem");
-  await button(page, "Criar projeto").click();
+  await page.goto("/");
+  await button(page, "+ Novo projeto").click();
+  await page.getByLabel("Como vai se chamar?").fill("Dragão");
+  await page.getByText("Tatuagem", { exact: true }).click();
+  await button(page, "Pôr na mesa").click();
+  await page.getByRole("link", { name: /Dragão/ }).click();
   await page.waitForURL(PROJECT_URL);
   expect(await account.deviceProjects()).toEqual([]);
 
@@ -291,7 +367,7 @@ test("Cada conta só vê e só altera o que é seu", async ({
   const other = new Account();
   const id = await other.createProject("Segredo");
 
-  await page.goto("/projetos");
+  await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.getByText("Segredo")).toHaveCount(0);
   await page.goto(`/projetos/${id}`);
@@ -308,7 +384,8 @@ test("Cada conta só vê e só altera o que é seu", async ({
 
   const visitor = await browser.newPage();
   await visitor.goto("/projetos");
-  await expect(visitor.getByText("Entre com o Google")).toBeVisible();
+  await expect(button(visitor, "Entrar com Google")).toBeVisible();
+  await expect(visitor.getByText("Na sua mesa")).toHaveCount(0);
   await visitor.goto("/calculadora/croche");
   await expect(button(visitor, "Calcular preço")).toBeVisible();
   await expect(visitor.getByText("Usar tempo cronometrado")).toHaveCount(0);

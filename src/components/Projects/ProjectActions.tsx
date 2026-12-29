@@ -86,7 +86,7 @@ export function ProjectActions({
           errorMessage="Não foi possível excluir o projeto. Tente novamente."
           onSubmit={async () => {
             await deleteProject(projectId);
-            router.replace("/projetos");
+            router.replace("/");
           }}
         >
           <DialogContentText>

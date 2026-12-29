@@ -1,0 +1,87 @@
+.header {
+  color: #fffdf5;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 58px;
+  padding: 0 14px 0 18px;
+  background: #138b70;
+}
+
+/* A crochet edge. */
+.header::after {
+  display: block;
+  height: 12px;
+  margin-top: -1px;
+  background: radial-gradient(circle at 13px 0, #138b70 11.5px, transparent 12.5px)
+    repeat-x 0 0 / 26px 12px;
+  content: "";
+}
+
+.brand {
+  font-family: var(--font-bonbon), cursive;
+  font-size: 1.9rem;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+  color: inherit;
+  font-size: 1.1875rem;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.assistant,
+.login {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  height: 46px;
+  padding: 0 12px 0 10px;
+  border: 0;
+  border-radius: 23px;
+  background: #fffcf2;
+  color: #08664f;
+}
+
+.login {
+  padding: 0 16px;
+  font-size: 0.9375rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.assistant img {
+  width: 38px;
+  height: auto;
+  image-rendering: pixelated;
+}
+
+.dot,
+.connected {
+  width: 11px;
+  height: 11px;
+  border: 2px solid #b9a98c;
+  border-radius: 50%;
+}
+
+.connected {
+  border-color: #138b70;
+  background: #138b70;
+}
+
+.bar a:focus-visible,
+.bar button:focus-visible {
+  outline: 3px solid #f5d778;
+  outline-offset: 2px;
+}

@@ -1,13 +1,25 @@
-import {
-  Box,
-  Container,
-  Typography,
-} from "@mui/material";
+import { Box, Container, Typography } from "@mui/material";
 
-import { calculators } from "@/domain/calculators";
 import { CalculatorFlow } from "@/components/CalculatorFlow";
+import { WorkTable } from "@/components/Home/WorkTable";
+import { calculators } from "@/domain/calculators";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
-export default function Home() {
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
+  const { ver } = await searchParams;
+  const supabase = await createSupabaseServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (user) {
+    return <WorkTable supabase={supabase} open={ver} />;
+  }
+
   return (
     <Container maxWidth="sm">
       <Box className="home-intro" sx={{ textAlign: "center" }}>

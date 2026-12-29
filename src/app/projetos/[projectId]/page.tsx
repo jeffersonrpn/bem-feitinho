@@ -82,10 +82,6 @@ export default async function ProjectPage({
   return (
     <Container maxWidth="sm" className="history-page">
       <Stack spacing={2}>
-        <Button href="/projetos" variant="outlined" fullWidth>
-          Voltar aos projetos
-        </Button>
-
         <div>
           <Typography
             variant="h2"

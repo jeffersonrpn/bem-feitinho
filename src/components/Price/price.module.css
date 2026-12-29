@@ -1,0 +1,516 @@
+.screen {
+  display: flex;
+  flex-direction: column;
+  max-width: 1000px;
+  min-height: calc(100svh - 70px);
+  margin-inline: auto;
+}
+
+.questions {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 22px;
+  min-width: 0;
+  padding: 14px 20px 24px;
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.top h1 {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 900;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.types {
+  display: flex;
+  gap: 16px;
+}
+
+.types a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: #6b5d50;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.types a[aria-current] {
+  color: #08664f;
+  text-decoration: underline 3px #52b69a;
+  text-underline-offset: 6px;
+}
+
+/* One line that scrolls sideways on a phone. */
+.projects,
+.parts {
+  display: flex;
+  gap: 8px;
+  margin: 0 -20px;
+  padding: 4px 20px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.projects button,
+.parts button,
+.choice span {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  max-width: 260px;
+  min-height: 44px;
+  padding: 0 15px;
+  border: 0;
+  border-radius: 22px;
+  background: #fffcf2;
+  color: #493b31;
+  font-size: 0.9375rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.projects button,
+.parts button {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.projects button[aria-pressed="true"],
+.parts button[aria-pressed="true"],
+.choice input:checked + span {
+  background: #08664f;
+  color: #fffdf5;
+}
+
+.parts small {
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.name label {
+  color: #6b5d50;
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.name input,
+.extra input {
+  width: 100%;
+  height: 48px;
+  padding: 0 4px;
+  border: 0;
+  border-bottom: 3px solid #52b69a;
+  border-radius: 0;
+  background: transparent;
+  color: #493b31;
+  font-size: 1.1875rem;
+  font-weight: 800;
+}
+
+.name input[aria-invalid="true"] {
+  border-color: #d45f56;
+}
+
+.screen ::placeholder {
+  color: #7d6e60;
+  font-weight: 700;
+  opacity: 1;
+}
+
+.questions h2,
+.complexity legend {
+  margin: 0;
+  font-size: 1.1875rem;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  max-width: 420px;
+  margin-top: 8px;
+}
+
+.stepper button {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border: 0;
+  border-radius: 24px;
+  background: #ddeedf;
+  color: #08664f;
+  font-size: 1.625rem;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.stepper button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.stepperValue {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0 10px;
+}
+
+.stepperValue label {
+  font-size: 1.25rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.stepperValue input {
+  box-sizing: content-box;
+  height: 44px;
+  margin-right: 4px;
+  padding: 0 2px;
+  border: 0;
+  border-bottom: 2px dashed #b9a98c;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 2rem;
+  font-weight: 900;
+  text-align: center;
+}
+
+.stepperValue input,
+.extra input {
+  appearance: textfield;
+}
+
+.stepperValue input::-webkit-inner-spin-button,
+.extra input::-webkit-inner-spin-button {
+  appearance: none;
+}
+
+.note {
+  margin: 8px 0 0;
+  color: #6b5d50;
+  font-size: 0.9375rem;
+}
+
+.complexity {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  max-width: 460px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.complexity legend {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0;
+}
+
+.level {
+  color: #08664f;
+  font-size: 1rem;
+}
+
+.complexity label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 50px;
+  cursor: pointer;
+}
+
+.complexity input,
+.choice input {
+  position: absolute;
+  opacity: 0;
+}
+
+.ball,
+.ballOn {
+  width: 33px;
+  max-width: 100%;
+  border-radius: 50%;
+  fill: #fffcf2;
+  stroke: #b9a98c;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.ballOn {
+  fill: #d45f56;
+  stroke: #8f352e;
+}
+
+.ball path,
+.ballOn path {
+  fill: none;
+}
+
+.extra {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 118px 44px;
+  align-items: center;
+  gap: 8px;
+  max-width: 460px;
+  margin-top: 8px;
+  font-weight: 800;
+}
+
+.extra input {
+  text-align: right;
+}
+
+.feeName {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.feeName button {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 22px;
+  background: #ddeedf;
+  color: #08664f;
+  font-size: 0.9375rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.remove {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #8f352e;
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  max-width: 460px;
+  margin: 10px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.choices legend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0;
+  font-weight: 800;
+}
+
+.choice {
+  position: relative;
+}
+
+.addables {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.addables button {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 2px dashed #b9a98c;
+  border-radius: 22px;
+  background: #fffcf2;
+  color: inherit;
+  font-size: 0.9375rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.tag {
+  position: sticky;
+  z-index: 10;
+  /* Hides the thin gap that some screens leave below it. */
+  bottom: -1px;
+  max-height: 80svh;
+  padding: 12px 20px calc(22px + env(safe-area-inset-bottom, 0px));
+  border-radius: 28px 28px 0 0;
+  background: #f5d778;
+  overflow-y: auto;
+}
+
+.missing {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0 6px;
+  font-size: 1.0625rem;
+  font-weight: 800;
+}
+
+.missing svg,
+.total svg {
+  flex: none;
+}
+
+.total {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.total input {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-bottom: 2px dashed #b98419;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 2rem;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+
+.tagLink {
+  flex: none;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-weight: 800;
+  text-decoration: underline 2px #b98419;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.save {
+  width: 100%;
+  min-height: 56px;
+  border: 0;
+  border-radius: 20px;
+  background: #138b70;
+  box-shadow: 0 4px 0 #08664f;
+  color: #fffdf5;
+  font-size: 1.1875rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.save:active {
+  transform: translateY(2px);
+}
+
+.save:disabled {
+  opacity: 0.75;
+  cursor: default;
+}
+
+.sum {
+  padding: 4px 0 10px;
+  font-weight: 700;
+}
+
+.sum dl {
+  margin: 0 0 8px;
+}
+
+.sum dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 5px;
+}
+
+.sum dd {
+  flex: none;
+  margin: 0;
+  font-weight: 900;
+}
+
+.sum p {
+  margin: 4px 0 0;
+  color: #5a431a;
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.error {
+  margin: 6px 0 10px;
+  color: #8f352e;
+  font-size: 0.9375rem;
+  font-weight: 800;
+}
+
+.screen button:focus-visible,
+.screen a:focus-visible,
+.screen input:focus-visible,
+.screen input:focus-visible + span,
+.screen input:focus-visible + svg {
+  outline: 3px solid #08664f;
+  outline-offset: 2px;
+}
+
+@media (max-width: 380px) {
+  .total input {
+    font-size: 1.5rem;
+  }
+}
+
+@media (min-width: 900px) {
+  .screen {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 380px;
+    align-items: start;
+    gap: 24px;
+  }
+
+  .projects,
+.parts {
+    flex-wrap: wrap;
+  }
+
+  .tag {
+    top: 24px;
+    bottom: auto;
+    margin: 24px 20px 24px 0;
+    padding-bottom: 22px;
+    border-radius: 12px 28px 28px 12px;
+  }
+}

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Alert, Container } from "@mui/material";
 
+import { getCalculatorRouteSegment } from "@/domain/calculators/routes";
 import { formatDuration } from "@/domain/calculators/work-time";
 import { formatDate, formatMoney } from "@/lib/format";
 import type { SupabaseClient } from "@/lib/projects";
@@ -22,7 +23,7 @@ export async function WorkTable({ supabase, open }: WorkTableProps) {
   const [projects, prices, parts] = await Promise.all([
     supabase
       .from("project_summaries")
-      .select("id, name, finished_at, total_seconds")
+      .select("id, name, calculator_id, finished_at, total_seconds")
       .order("last_used_at", { ascending: false }),
     supabase
       .from("calculations")
@@ -41,6 +42,9 @@ export async function WorkTable({ supabase, open }: WorkTableProps) {
   const finished = projects.data?.filter((item) => item.finished_at) ?? [];
   const loosePrices = prices.data?.filter((item) => !item.project_id) ?? [];
   const loosePart = parts.data?.[0];
+
+  // Most people only do one type of work, so the price starts with the last one.
+  const priceType = projects.data?.[0]?.calculator_id ?? "crochet";
 
   // The prices come newest first, and the newest one is the one that counts.
   const priceOf = (projectId: string) =>
@@ -131,7 +135,10 @@ export async function WorkTable({ supabase, open }: WorkTableProps) {
       )}
 
       <div className={styles.dock}>
-        <Link href="/calculadora" className={styles.mainAction}>
+        <Link
+          href={`/calculadora/${getCalculatorRouteSegment(priceType)}`}
+          className={styles.mainAction}
+        >
           Quanto cobrar?
         </Link>
       </div>

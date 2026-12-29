@@ -136,25 +136,6 @@ export const createAppTheme = () =>
           },
         },
       },
-      MuiMobileStepper: {
-        styleOverrides: {
-          root: {
-            backgroundColor: "transparent",
-            paddingTop: 16,
-            paddingBottom: 16,
-          },
-          dot: {
-            width: 10,
-            height: 10,
-            backgroundColor: "#DCCFB5",
-          },
-          dotActive: {
-            width: 26,
-            borderRadius: 8,
-            backgroundColor: "#138B70",
-          },
-        },
-      },
       MuiMenu: {
         styleOverrides: {
           paper: {

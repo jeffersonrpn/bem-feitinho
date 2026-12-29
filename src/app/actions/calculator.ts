@@ -1,5 +1,7 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
+
 import {
   createCalculatorSchema,
 } from "@/domain/calculators/schema";
@@ -13,13 +15,14 @@ import {
 } from "@/domain/calculators";
 import type {
   HistoricalCalculation,
-  PriceSource,
   PricingInput,
 } from "@/domain/calculators/types";
 
+import type { PriceToSave } from "@/lib/pending-calculation";
 import {
   FOREIGN_KEY_VIOLATION,
 } from "@/lib/supabase/errors";
+import { requireUser } from "@/lib/supabase/require-user";
 import {
   createSupabaseServerClient,
 } from "@/lib/supabase/server";
@@ -105,7 +108,7 @@ export async function getCalculationHistory(calculatorId: string) {
   return loadCalculationHistory(calculatorId);
 }
 
-export async function calculatePrice(
+async function calculatePrice(
   calculatorId: string,
   values: Record<string, unknown>,
 ) {
@@ -169,14 +172,18 @@ export async function calculatePrice(
   }
 }
 
-export async function saveCalculation(
-  calculatorId: string,
-  values: Record<string, unknown>,
-  adjustedTotal: number,
-  projectName: string,
-  priceSource: PriceSource = "calculator",
-  projectId: string | null = null,
-) {
+/**
+ * Saves a price in a project and returns the id of the project. A price for
+ * something new creates the project, which then also appears on the device.
+ */
+export async function savePrice({
+  calculatorId,
+  values,
+  adjustedTotal,
+  priceSource,
+  projectName,
+  projectId,
+}: PriceToSave): Promise<string> {
   if (priceSource !== "manual" && priceSource !== "calculator") {
     throw new Error("Origem do preço inválida.");
   }
@@ -185,36 +192,26 @@ export async function saveCalculation(
     throw new Error("Preço ajustado inválido.");
   }
 
-  const normalizedProjectName = typeof projectName === "string"
-    ? projectName.trim()
-    : "";
+  const name = typeof projectName === "string" ? projectName.trim() : "";
 
-  if (!normalizedProjectName || normalizedProjectName.length > 120) {
+  if (!name || name.length > 120) {
     throw new Error("Informe um nome de projeto válido.");
   }
 
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    throw new Error("Faça login para salvar o cálculo.");
-  }
-
-  const result = await calculatePrice(calculatorId, values);
-  const adjustedTotalInCents = Math.round(adjustedTotal * 100);
   const calculator = calculators.find((item) => item.id === calculatorId);
 
   if (!calculator) {
     throw new Error("Calculadora não encontrada.");
   }
 
+  const { supabase, user } = await requireUser();
+  const result = await calculatePrice(calculatorId, values);
+
   const insertCalculation = (linkedProjectId: string | null) => supabase
     .from("calculations")
     .insert({
       user_id: user.id,
-      project_name: normalizedProjectName,
+      project_name: name,
       calculator_id: calculatorId,
       calculator_version: calculator.contextScoring.calculatorVersion,
       input_snapshot: values,
@@ -222,24 +219,41 @@ export async function saveCalculation(
       complexity_score: result.breakdown.complexityScore,
       effort_multiplier: result.breakdown.effortMultiplier,
       suggested_total: result.suggestedTotal,
-      adjusted_total: adjustedTotalInCents,
+      adjusted_total: Math.round(adjustedTotal * 100),
       price_source: priceSource,
       currency: "BRL",
       project_id: linkedProjectId,
     })
-    .select("id")
+    .select("id, project_id")
     .single();
 
-  let { data, error } = await insertCalculation(projectId);
+  let { data, error } = await insertCalculation(projectId ?? null);
 
-  // The project was deleted meanwhile: the calculation is still worth saving.
+  // The project was deleted meanwhile: the price goes to a new one.
   if (error?.code === FOREIGN_KEY_VIOLATION) {
     ({ data, error } = await insertCalculation(null));
   }
 
-  if (error) {
+  if (error || !data) {
     throw new Error("Não foi possível salvar o cálculo.");
   }
 
-  return data;
+  if (data.project_id) {
+    revalidatePath("/", "layout");
+    return data.project_id;
+  }
+
+  const { data: newProjectId, error: projectError } = await supabase.rpc(
+    "create_project_from_calculation",
+    { p_calculation_id: data.id },
+  );
+
+  if (projectError) {
+    // Without this, trying again would save the same price twice.
+    await supabase.from("calculations").delete().eq("id", data.id);
+    throw new Error("Não foi possível criar o projeto.");
+  }
+
+  revalidatePath("/", "layout");
+  return newProjectId;
 }

@@ -139,9 +139,11 @@ export default async function ProjectPage({
                     </span>
                   </Box>
                   <Typography variant="body2" color="text.secondary">
-                    {Math.abs(difference) < 60
-                      ? "O tempo do preço é igual ao cronometrado."
-                      : `O trabalho levou ${formatDuration(Math.abs(difference))} a ${difference > 0 ? "mais" : "menos"} que o tempo do preço.`}
+                    {project.total_seconds === 0
+                      ? "Quando houver tempo cronometrado, ele é comparado com o do preço."
+                      : Math.abs(difference) < 60
+                        ? "O tempo do preço é igual ao cronometrado."
+                        : `O trabalho levou ${formatDuration(Math.abs(difference))} a ${difference > 0 ? "mais" : "menos"} que o tempo do preço.`}
                   </Typography>
                 </>
               )}

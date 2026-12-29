@@ -39,6 +39,8 @@ export type CalculatorFieldMultiplier =
 export type CalculatorField = {
   id: string;
   label: string;
+  /** Name in the options that a person can add to a price. */
+  shortLabel?: string;
   type: CalculatorFieldType;
   required?: boolean;
   min?: number;

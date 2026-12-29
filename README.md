@@ -81,7 +81,8 @@ from the calculator.
 ## Assistant device
 
 The firmware is in [`assistente/`](assistente/). For wiring and soldering, see the
-[pinout guide](assistente/PINAGEM.md) (in Portuguese).
+[pinout guide](assistente/PINAGEM.md). To build your own, start with the
+[bill of materials](assistente/MATERIAIS.md). Both are in Portuguese.
 
 Signed-in users pair the ESP32 assistant at `/assistente`: the site shows an
 4-digit code, valid for 5 minutes, and the device exchanges it for its own

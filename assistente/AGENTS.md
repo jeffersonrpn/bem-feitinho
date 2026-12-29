@@ -21,6 +21,8 @@ Esta pasta é o firmware do assistente pessoal. O resto do repositório é a apl
 
 `PINAGEM.md` é o guia de solda, com todos os fios e a energia. Ao mudar um pino no código, atualizar os dois.
 
+`MATERIAIS.md` é a lista de compras para reproduzir o aparelho. Ao trocar uma peça, atualizar também.
+
 Bibliotecas: Adafruit GFX, Adafruit ST7735; WiFi e Preferences vêm com o pacote ESP32.
 
 ## Arquivos

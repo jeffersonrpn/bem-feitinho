@@ -62,7 +62,7 @@ export async function addWorkSession(part: {
     throw new Error("Não foi possível adicionar a parte.");
   }
 
-  revalidatePath("/projetos", "layout");
+  revalidatePath("/", "layout");
 }
 
 async function updateWorkSession(
@@ -82,7 +82,7 @@ async function updateWorkSession(
     throw new Error("Não foi possível alterar a parte.");
   }
 
-  revalidatePath("/projetos", "layout");
+  revalidatePath("/", "layout");
 }
 
 export async function changeWorkSessionDuration(
@@ -113,5 +113,5 @@ export async function deleteWorkSession(sessionId: string) {
     throw new Error("Não foi possível remover a parte.");
   }
 
-  revalidatePath("/projetos", "layout");
+  revalidatePath("/", "layout");
 }

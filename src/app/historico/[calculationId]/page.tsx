@@ -18,6 +18,8 @@ import type {
 import { CreateFromCalculationButton } from "@/components/Projects/CreateFromCalculationButton";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
+import { DeleteCalculationButton } from "./DeleteCalculationButton";
+
 export const dynamic = "force-dynamic";
 
 type CalculationDetail = {
@@ -162,10 +164,6 @@ export default async function ProjectDetailPage({
   return (
     <Container maxWidth="sm" sx={{ py: 4 }}>
       <Stack spacing={3}>
-        <Button href="/historico" variant="outlined" fullWidth>
-          Voltar ao histórico
-        </Button>
-
         <div>
           <Typography variant="h2">{calculation.project_name}</Typography>
           <Typography color="text.secondary">
@@ -269,6 +267,16 @@ export default async function ProjectDetailPage({
             </Stack>
           </CardContent>
         </Card>
+
+        <DeleteCalculationButton
+          calculationId={calculation.id}
+          projectName={calculation.project_name}
+          returnTo={
+            calculation.project_id
+              ? `/projetos/${calculation.project_id}`
+              : "/?ver=precos"
+          }
+        />
       </Stack>
     </Container>
   );

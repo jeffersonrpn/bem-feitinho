@@ -33,16 +33,11 @@ export default async function RootLayout({
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  
-  const metadata = user?.user_metadata as Record<string, unknown> | undefined;
-  const displayName =
-    typeof metadata?.name === "string"
-      ? metadata.name
-      : undefined;
-  const avatarUrl =
-    typeof metadata?.avatar_url === "string"
-      ? metadata.avatar_url
-      : undefined;
+  const { count: deviceCount } = user
+    ? await supabase
+        .from("assistant_devices")
+        .select("id", { count: "exact", head: true })
+    : { count: 0 };
 
   return (
     <html lang="pt-BR"
@@ -51,9 +46,8 @@ export default async function RootLayout({
         <AppRouterCacheProvider>
           <AppThemeProvider>
             <AppHeader
-              displayName={displayName}
-              avatarUrl={avatarUrl}
               isAuthenticated={Boolean(user)}
+              hasDevice={Boolean(deviceCount)}
             />
             {children}
           </AppThemeProvider>

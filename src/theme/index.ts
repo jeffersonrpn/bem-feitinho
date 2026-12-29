@@ -20,22 +20,6 @@ export const createAppTheme = () =>
           },
         },
       },
-      MuiAppBar: {
-        styleOverrides: {
-          root: {
-            color: "#FFFDF5",
-            backgroundColor: "#138B70",
-            borderBottom: "3px solid #08664F",
-          },
-        },
-      },
-      MuiToolbar: {
-        styleOverrides: {
-          root: {
-            minHeight: 68,
-          },
-        },
-      },
       MuiPaper: {
         styleOverrides: {
           root: {
@@ -141,6 +125,17 @@ export const createAppTheme = () =>
           },
         },
       },
+      MuiSnackbarContent: {
+        styleOverrides: {
+          root: {
+            borderRadius: 20,
+            backgroundColor: "#493B31",
+            color: "#FFFDF5",
+            fontSize: "1rem",
+            fontWeight: 700,
+          },
+        },
+      },
       MuiMobileStepper: {
         styleOverrides: {
           root: {
@@ -157,16 +152,6 @@ export const createAppTheme = () =>
             width: 26,
             borderRadius: 8,
             backgroundColor: "#138B70",
-          },
-        },
-      },
-      MuiBottomNavigation: {
-        styleOverrides: {
-          root: {
-            height: 64,
-            backgroundColor: "#FFFCF2",
-            border: "2px solid #E7DCC4",
-            borderRadius: 22,
           },
         },
       },

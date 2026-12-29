@@ -54,5 +54,5 @@ export async function disconnectDevice(deviceId: string) {
     throw new Error("Não foi possível desconectar o aparelho.");
   }
 
-  revalidatePath("/assistente");
+  revalidatePath("/", "layout");
 }

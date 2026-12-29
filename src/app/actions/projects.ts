@@ -32,7 +32,7 @@ export async function createProject(name: string, calculatorId: string) {
     throw new Error("Não foi possível criar o projeto.");
   }
 
-  revalidatePath("/projetos", "layout");
+  revalidatePath("/", "layout");
   return data.id as string;
 }
 
@@ -47,8 +47,7 @@ export async function createProjectFromCalculation(calculationId: string) {
     throw new Error("Não foi possível criar o projeto.");
   }
 
-  revalidatePath("/projetos", "layout");
-  revalidatePath(`/historico/${calculationId}`);
+  revalidatePath("/", "layout");
   return data as string;
 }
 
@@ -112,7 +111,7 @@ async function updateProject(
     throw new Error("Não foi possível alterar o projeto.");
   }
 
-  revalidatePath("/projetos", "layout");
+  revalidatePath("/", "layout");
 }
 
 export async function renameProject(projectId: string, name: string) {
@@ -144,5 +143,5 @@ export async function deleteProject(projectId: string) {
     throw new Error("Não foi possível excluir o projeto.");
   }
 
-  revalidatePath("/projetos", "layout");
+  revalidatePath("/", "layout");
 }

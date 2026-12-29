@@ -1,0 +1,323 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: calc(100svh - 70px);
+  padding-top: 14px;
+}
+
+.title {
+  margin: 0 0 2px;
+  font-size: 1.75rem;
+  font-weight: 900;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.empty {
+  margin: 0;
+  color: #6b5d50;
+}
+
+.projects {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.project {
+  --stitch: #138b70;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 15px 18px 16px;
+  border-radius: 26px;
+  background: #ddeedf;
+  color: inherit;
+  text-decoration: none;
+  transition: transform 120ms ease;
+}
+
+.project:nth-child(4n + 2) {
+  --stitch: #d45f56;
+  background: #f8ddd3;
+}
+
+.project:nth-child(4n + 3) {
+  --stitch: #b98419;
+  background: #fcebb8;
+}
+
+.project:nth-child(4n + 4) {
+  --stitch: #8d77be;
+  background: #e9e2f5;
+}
+
+.project:active,
+.mainAction:active {
+  transform: translateY(2px);
+}
+
+.projectTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.projectTop h2 {
+  min-width: 0;
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 900;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.price {
+  flex: none;
+  padding: 5px 12px;
+  border-radius: 8px 16px 16px 8px;
+  background: #f5d778;
+  font-weight: 900;
+}
+
+.time {
+  color: #5d5045;
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+/* At most three rows, so a long project does not take over the page. */
+.stitches {
+  display: flex;
+  flex-wrap: wrap;
+  max-height: 47px;
+  overflow: hidden;
+  row-gap: 1px;
+}
+
+.stitches svg {
+  flex: none;
+}
+
+.stitches path {
+  fill: none;
+  stroke: var(--stitch);
+  stroke-width: 4.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.newProject {
+  min-height: 54px;
+  border: 2px dashed #b9a98c;
+  border-radius: 26px;
+  background: transparent;
+  color: inherit;
+  font-size: 1.0625rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.newProjectForm {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 12px 18px 16px;
+  border: 2px dashed #52b69a;
+  border-radius: 26px;
+}
+
+.nameLabel {
+  color: #6b5d50;
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.nameInput {
+  width: 100%;
+  height: 48px;
+  padding: 0 4px;
+  border: 0;
+  border-bottom: 3px solid #52b69a;
+  border-radius: 0;
+  background: transparent;
+  color: #493b31;
+  font-size: 1.1875rem;
+  font-weight: 800;
+}
+
+.formActions {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 8px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.chip,
+.choice span {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 22px;
+  background: #fffcf2;
+  color: #51407d;
+  font-size: 0.9375rem;
+  font-weight: 800;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.choice {
+  position: relative;
+}
+
+.choice input {
+  position: absolute;
+  opacity: 0;
+}
+
+.choice span {
+  color: #493b31;
+}
+
+.choice input:checked + span {
+  background: #08664f;
+  color: #fffdf5;
+}
+
+.choice input:focus-visible + span {
+  outline: 3px solid #e8b83f;
+  outline-offset: 2px;
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.loose {
+  padding: 15px 18px 6px;
+  border-radius: 26px;
+  background: #eee9f8;
+}
+
+.loose h2 {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 800;
+}
+
+.loose p {
+  margin: 2px 0 10px;
+  color: #5d5045;
+  font-size: 0.875rem;
+}
+
+.textLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: #51407d;
+  font-size: 0.9375rem;
+  font-weight: 800;
+  text-underline-offset: 4px;
+}
+
+/* Elements inside details do not inherit the border-box of the page. */
+.more summary,
+.more a {
+  box-sizing: border-box;
+}
+
+.more summary {
+  min-height: 44px;
+  padding: 10px 4px;
+  color: #08664f;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.more a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding: 8px 4px;
+  border-top: 2px dotted #dccfb5;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.more a > :last-child {
+  flex: none;
+}
+
+.more h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.more small {
+  color: #6b5d50;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.dock {
+  position: sticky;
+  z-index: 10;
+  bottom: 0;
+  margin: auto -4px 0;
+  padding: 14px 4px calc(20px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(transparent, #fbf4df 14px);
+}
+
+.mainAction {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 560px;
+  min-height: 56px;
+  margin-inline: auto;
+  border-radius: 20px;
+  background: #138b70;
+  box-shadow: 0 4px 0 #08664f;
+  color: #fffdf5;
+  font-size: 1.1875rem;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.page a:focus-visible,
+.page button:focus-visible,
+.page summary:focus-visible {
+  outline: 3px solid #08664f;
+  outline-offset: 2px;
+}
+
+@media (min-width: 900px) {
+  .projects {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

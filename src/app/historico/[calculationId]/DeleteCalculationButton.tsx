@@ -9,8 +9,6 @@ import {
   DialogContent,
   DialogContentText,
   DialogTitle,
-  IconButton,
-  Tooltip,
 } from "@mui/material";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -20,11 +18,14 @@ import { deleteCalculation } from "@/app/actions/history";
 type DeleteCalculationButtonProps = {
   calculationId: string;
   projectName: string;
+  /** Where to go after the calculation is gone. */
+  returnTo: string;
 };
 
 export function DeleteCalculationButton({
   calculationId,
   projectName,
+  returnTo,
 }: DeleteCalculationButtonProps) {
   const router = useRouter();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -36,8 +37,7 @@ export function DeleteCalculationButton({
     startTransition(async () => {
       try {
         await deleteCalculation(calculationId);
-        setIsDialogOpen(false);
-        router.refresh();
+        router.replace(returnTo);
       } catch {
         setError("Não foi possível remover o cálculo. Tente novamente.");
       }
@@ -46,20 +46,17 @@ export function DeleteCalculationButton({
 
   return (
     <>
-      <Tooltip title={`Remover ${projectName} do histórico`}>
-        <IconButton
-          aria-label={`Remover ${projectName} do histórico`}
-          color="error"
-          size="small"
-          disabled={isPending}
-          onClick={() => {
-            setError(undefined);
-            setIsDialogOpen(true);
-          }}
-        >
-          <DeleteOutlineRoundedIcon />
-        </IconButton>
-      </Tooltip>
+      <Button
+        color="error"
+        startIcon={<DeleteOutlineRoundedIcon />}
+        disabled={isPending}
+        onClick={() => {
+          setError(undefined);
+          setIsDialogOpen(true);
+        }}
+      >
+        Remover cálculo
+      </Button>
 
       <Dialog
         open={isDialogOpen}
@@ -74,7 +71,7 @@ export function DeleteCalculationButton({
         </DialogTitle>
         <DialogContent>
           <DialogContentText id="delete-calculation-description">
-            “{projectName}” será removido permanentemente do seu histórico.
+            “{projectName}” será removido permanentemente.
           </DialogContentText>
           {error && (
             <Alert severity="error" sx={{ mt: 2 }}>

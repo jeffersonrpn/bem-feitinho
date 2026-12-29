@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { Button, Container, Stack, Typography } from "@mui/material";
+import { Container, Stack, Typography } from "@mui/material";
 
 import { PartList } from "@/components/Projects/PartList";
 import { formatDuration } from "@/domain/calculators/work-time";
@@ -27,9 +27,6 @@ export default async function LoosePartsPage() {
   return (
     <Container maxWidth="sm" className="history-page">
       <Stack spacing={2}>
-        <Button href="/projetos" variant="outlined" fullWidth>
-          Voltar aos projetos
-        </Button>
         <div>
           <Typography variant="h2" component="h1">
             Sem projeto

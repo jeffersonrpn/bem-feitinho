@@ -1,7 +1,7 @@
 import type { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { WorkSession } from "@/domain/calculators/work-time";
 
-type SupabaseClient = Awaited<ReturnType<typeof createSupabaseServerClient>>;
+export type SupabaseClient = Awaited<ReturnType<typeof createSupabaseServerClient>>;
 
 /** The parts of a project, or the ones without a project when it is null. */
 export async function loadParts(

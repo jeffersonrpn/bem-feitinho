@@ -185,11 +185,11 @@ export function CalculatorResult({
         {saveStatus === "saved" && (
           <Button
             component={Link}
-            href={project ? `/projetos/${project.id}` : "/historico"}
+            href={project ? `/projetos/${project.id}` : "/?ver=precos"}
             fullWidth
             sx={{ mt: 1 }}
           >
-            {project ? "Ver projeto" : "Ver histórico"}
+            {project ? "Ver projeto" : "Ver preços guardados"}
           </Button>
         )}
 

@@ -24,7 +24,7 @@ async function remove(page: Page, id: string) {
   await page.goto(`/projetos/${id}`);
   await button(page, "Excluir").click();
   await page.getByRole("dialog").getByRole("button", { name: "Excluir" }).click();
-  await page.waitForURL(/\/projetos$/);
+  await page.waitForURL("/");
 }
 
 test("UC-12: o que foi feito antes de conectar chega ao site", async ({
@@ -52,12 +52,12 @@ test("UC-12: o que foi feito antes de conectar chega ao site", async ({
     "POST /api/dispositivo/sessoes 201",
     "GET /api/dispositivo/projetos 200",
   ]);
-  await page.goto("/projetos");
+  await page.goto("/");
   await expect(
     page.getByRole("heading", { name: "Projeto novo 1" }),
   ).toBeVisible();
-  await expect(page.getByText("20 min", { exact: true })).toBeVisible();
-  await expect(page.getByText("Sem projeto: 1 parte")).toBeVisible();
+  await expect(page.getByText("20 min de trabalho")).toBeVisible();
+  await expect(page.getByText("10 min sem projeto. De qual é?")).toBeVisible();
 });
 
 test("UC-14 UC-24: cria e cronometra sem internet, desliga e envia depois", async ({
@@ -287,7 +287,8 @@ test("Desconectar no site mantém a fila, e conectar de novo envia tudo", async 
   await page.goto("/assistente");
   // The account also has the device of the fixture. The newest comes first.
   await page.getByRole("button", { name: /Desconectar/ }).first().click();
-  await expect(page.getByRole("button", { name: /Desconectar/ })).toHaveCount(1);
+  // The button changes its text before the device is gone, so wait for the card.
+  await expect(page.getByText(/^Conectado em/)).toHaveCount(1);
   expect(await assistant.timePart(60)).toMatchObject({
     paired: false,
     queued: 60,

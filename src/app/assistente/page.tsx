@@ -1,6 +1,7 @@
 import {
   Alert,
   Box,
+  Button,
   Card,
   CardContent,
   Container,
@@ -8,6 +9,7 @@ import {
   Typography,
 } from "@mui/material";
 
+import { logoutAction } from "@/app/actions/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 import { DisconnectDeviceButton } from "./DisconnectDeviceButton";
@@ -84,6 +86,13 @@ export default async function AssistantPage() {
             </CardContent>
           </Card>
         ))}
+
+        <Box component="form" action={logoutAction} sx={{ pt: 2 }}>
+          <Typography color="text.secondary">
+            Você entrou como {user.user_metadata.name ?? user.email}.
+          </Typography>
+          <Button type="submit">Sair da conta</Button>
+        </Box>
       </Stack>
     </Container>
   );

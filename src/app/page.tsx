@@ -1,7 +1,5 @@
-import { Box, Container, Typography } from "@mui/material";
-
 import { WorkTable } from "@/components/Home/WorkTable";
-import { CalculatorSelector } from "@/components/Price/CalculatorSelector";
+import { Welcome } from "@/components/Welcome/Welcome";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export default async function Home({
@@ -15,22 +13,9 @@ export default async function Home({
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (user) {
-    return <WorkTable supabase={supabase} open={ver} />;
-  }
-
-  return (
-    <Container maxWidth="sm">
-      <Box className="home-intro" sx={{ textAlign: "center" }}>
-        <span className="home-kicker">feito com carinho</span>
-        <Typography component="h1" variant="brand">
-          bem-feitinho
-        </Typography>
-        <Typography component="p" variant="subtitle1" sx={{ mt: 0.75 }}>
-          Valorize o preço do seu feito à mão.
-        </Typography>
-      </Box>
-      <CalculatorSelector />
-    </Container>
+  return user ? (
+    <WorkTable supabase={supabase} open={ver} />
+  ) : (
+    <Welcome isAuthenticated={false} />
   );
 }

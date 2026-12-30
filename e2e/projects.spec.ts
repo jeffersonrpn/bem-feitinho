@@ -479,7 +479,13 @@ test("Cada conta só vê e só altera o que é seu", async ({
   await visitor.goto("/projetos");
   await expect(button(visitor, "Entrar com Google")).toBeVisible();
   await expect(visitor.getByText("Na sua mesa")).toHaveCount(0);
-  await visitor.goto("/calculadora/croche");
+  await expect(
+    button(visitor, "Já tenho projetos: entrar com Google"),
+  ).toBeVisible();
+  await visitor.goto("/assistente");
+  await expect(visitor.getByText("Conecte o seu gatinho")).toBeVisible();
+  await visitor.goto("/calculadora");
+  await visitor.getByRole("main").getByRole("link", { name: "Crochê" }).click();
   await fillPrice(visitor);
   await expect(button(visitor, "Entrar com Google e guardar")).toBeVisible();
   await expect(visitor.getByText(/cronômetro/)).toHaveCount(0);

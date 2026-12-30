@@ -14,10 +14,12 @@ import {
 
 async function pair(page: Page, assistant: Assistant) {
   await page.goto("/assistente");
-  await button(page, "Gerar código").click();
+  await button(page, "Conectar outro aparelho").click();
   const code = await page.getByText(/^\d{4}$/).textContent();
   const state = await assistant.run(`pair ${code}`);
   expect(state.paired).toBe(true);
+  // The page notices the new device on its own.
+  await expect(page.getByText("2 aparelhos conectados")).toBeVisible();
   return state;
 }
 
@@ -288,6 +290,21 @@ test("RN-03 RN-04: respostas perdidas não repetem projeto nem tempo", async ({
   await expect(page.getByText("7 min", { exact: true })).toBeVisible();
 });
 
+test("Conectar: o código que venceu sai da tela, e dá para pedir outro", async ({
+  page,
+}) => {
+  const code = page.getByText(/^\d{4}$/);
+  await page.clock.install();
+  await page.goto("/assistente");
+  await button(page, "Conectar outro aparelho").click();
+  await expect(code).toBeVisible();
+  await page.clock.fastForward("05:01");
+  await expect(page.getByText("O código venceu")).toBeVisible();
+  await expect(code).toHaveCount(0);
+  await button(page, "Gerar outro código").click();
+  await expect(code).toBeVisible();
+});
+
 test("Desconectar no site mantém a fila, e conectar de novo envia tudo", async ({
   page,
   assistant,
@@ -296,9 +313,13 @@ test("Desconectar no site mantém a fila, e conectar de novo envia tudo", async 
   await assistant.run("create");
   await page.goto("/assistente");
   // The account also has the device of the fixture. The newest comes first.
-  await page.getByRole("button", { name: /Desconectar/ }).first().click();
-  // The button changes its text before the device is gone, so wait for the card.
-  await expect(page.getByText(/^Conectado em/)).toHaveCount(1);
+  const devices = page.getByRole("button", { name: /^Desconectar o aparelho/ });
+  await devices.first().click();
+  await expect(devices).toHaveCount(1);
+  await button(page, "Desfazer").click();
+  await expect(devices).toHaveCount(2);
+  await devices.first().click();
+  await closeNotice(page);
   expect(await assistant.timePart(60)).toMatchObject({
     paired: false,
     queued: 60,

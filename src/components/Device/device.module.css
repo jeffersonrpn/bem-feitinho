@@ -1,0 +1,157 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  max-width: 480px;
+  min-height: calc(100svh - 70px);
+  margin-inline: auto;
+  padding: 18px 20px calc(24px + env(safe-area-inset-bottom, 0px));
+  text-align: center;
+}
+
+.page h1,
+.page p {
+  margin: 0;
+}
+
+.page h1 {
+  font-size: 1.75rem;
+  font-weight: 900;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.page > p {
+  max-width: 340px;
+  color: #6b5d50;
+  font-size: 1.0625rem;
+  line-height: 1.45;
+}
+
+.device {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min(290px, 100%);
+  height: 216px;
+  margin-bottom: 7px;
+  border-radius: 44px;
+  background: #f7c9a0;
+  box-shadow: 0 7px 0 #dfa678;
+}
+
+.screen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 214px;
+  height: 160px;
+  border: 7px solid #493b31;
+  border-radius: 14px;
+  background: #fffcf2;
+}
+
+.screen img {
+  width: 100px;
+  height: 84px;
+  image-rendering: pixelated;
+}
+
+.code {
+  padding-left: 0.24em;
+  font-size: 2.5rem;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: 0.24em;
+  font-variant-numeric: tabular-nums;
+}
+
+.code:empty {
+  display: none;
+}
+
+.main {
+  width: 100%;
+  min-height: 56px;
+  border: 0;
+  border-radius: 20px;
+  background: #138b70;
+  box-shadow: 0 4px 0 #08664f;
+  color: #fffdf5;
+  font-size: 1.1875rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.main:active {
+  transform: translateY(2px);
+}
+
+.main:disabled {
+  opacity: 0.75;
+  cursor: default;
+}
+
+.link,
+.dangerLink {
+  flex: none;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: #08664f;
+  font-weight: 800;
+  text-decoration: underline 2px #52b69a;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.dangerLink {
+  color: #8f352e;
+  text-decoration-color: #d45f56;
+}
+
+.devices {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.devices li,
+.account {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+}
+
+.devices li {
+  padding-block: 4px;
+  font-weight: 700;
+}
+
+.devices li + li {
+  border-top: 2px dotted #dccfb5;
+}
+
+.account {
+  margin-top: auto;
+  color: #6b5d50;
+  font-size: 0.9375rem;
+}
+
+.account span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.page button:focus-visible {
+  outline: 3px solid #08664f;
+  outline-offset: 2px;
+}

@@ -8,7 +8,6 @@ export const createAppTheme = () =>
     palette,
     shape: { borderRadius: 18 },
     typography: typography(
-      "var(--font-bonbon)",
       "var(--font-nunito)",
     ),
     components: {
@@ -43,14 +42,6 @@ export const createAppTheme = () =>
             backgroundColor: "#FFFCF2",
             boxShadow: "0 5px 0 #E7DCC4",
             transition: "transform 140ms ease, box-shadow 140ms ease",
-          },
-        },
-      },
-      MuiCardActionArea: {
-        styleOverrides: {
-          root: {
-            "&:hover": { backgroundColor: "rgba(19, 139, 112, 0.045)" },
-            "&:active": { transform: "translateY(2px)" },
           },
         },
       },

@@ -22,3 +22,15 @@ export function formatMoney(cents: number) {
     currency: "BRL",
   }).format(cents / 100);
 }
+
+/** Reads a price typed in reais, such as "1.234,50". Null means no price. */
+export function parseMoney(text: string) {
+  const digits = text.replace(/[^\d.,]/g, "");
+  // Without a comma, a point before one or two last digits is the decimal one.
+  const normalized = !digits.includes(",") && /^\d+\.\d{1,2}$/.test(digits)
+    ? digits
+    : digits.replaceAll(".", "").replace(",", ".");
+  const value = Math.round(Number(normalized) * 100);
+
+  return Number.isFinite(value) && value > 0 ? value : null;
+}

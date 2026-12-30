@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import ArrowBackIosNewRoundedIcon from "@mui/icons-material/ArrowBackIosNewRounded";
 
-import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { signInWithGoogle } from "@/lib/supabase/sign-in";
 
 import styles from "./AppHeader.module.css";
 
@@ -13,16 +13,6 @@ type AppHeaderProps = {
   isAuthenticated: boolean;
   hasDevice: boolean;
 };
-
-async function handleLogin() {
-  const supabase = createSupabaseBrowserClient();
-  const callbackUrl = new URL("/auth/callback", window.location.origin);
-
-  await supabase.auth.signInWithOAuth({
-    provider: "google",
-    options: { redirectTo: callbackUrl.toString() },
-  });
-}
 
 export function AppHeader({ isAuthenticated, hasDevice }: AppHeaderProps) {
   const isHome = usePathname() === "/";
@@ -57,7 +47,7 @@ export function AppHeader({ isAuthenticated, hasDevice }: AppHeaderProps) {
             type="button"
             className={styles.login}
             aria-label="Entrar com Google"
-            onClick={() => void handleLogin()}
+            onClick={() => void signInWithGoogle()}
           >
             Entrar
           </button>

@@ -1,8 +1,7 @@
 import { Box, Container, Typography } from "@mui/material";
 
-import { CalculatorFlow } from "@/components/CalculatorFlow";
 import { WorkTable } from "@/components/Home/WorkTable";
-import { calculators } from "@/domain/calculators";
+import { CalculatorSelector } from "@/components/Price/CalculatorSelector";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export default async function Home({
@@ -31,7 +30,7 @@ export default async function Home({
           Valorize o preço do seu feito à mão.
         </Typography>
       </Box>
-      <CalculatorFlow calculators={calculators} />
+      <CalculatorSelector />
     </Container>
   );
 }

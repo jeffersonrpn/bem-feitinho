@@ -37,6 +37,7 @@ export const crochetCalculator: CalculatorConfig = {
     {
       id: "sizeCm",
       label: "Tamanho do projeto (cm)",
+      shortLabel: "Tamanho",
       type: "number",
       required: false,
       min: 0,
@@ -116,6 +117,7 @@ export const crochetCalculator: CalculatorConfig = {
     {
       id: "materials",
       label: "Custo com materiais",
+      shortLabel: "Materiais",
       type: "currency",
       required: false,
       min: 0,
@@ -141,6 +143,7 @@ export const crochetCalculator: CalculatorConfig = {
     {
       id: "indirectCosts",
       label: "Custos indiretos",
+      shortLabel: "Outros custos",
       type: "currency",
       required: false,
       min: 0,
@@ -157,6 +160,7 @@ export const crochetCalculator: CalculatorConfig = {
     {
       id: "profitMargin",
       label: "Margem de lucro",
+      shortLabel: "Lucro",
       type: "percentage",
       required: false,
       min: 0,

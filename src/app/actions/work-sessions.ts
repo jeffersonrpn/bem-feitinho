@@ -4,45 +4,12 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
-import {
-  MAX_PART_SECONDS,
-  type WorkSession,
-} from "@/domain/calculators/work-time";
+import { MAX_PART_SECONDS } from "@/domain/calculators/work-time";
 import { requireUser } from "@/lib/supabase/require-user";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 const idSchema = z.guid();
 const projectIdSchema = z.guid().nullable();
 const secondsSchema = z.number().int().min(1).max(MAX_PART_SECONDS);
-
-/** Parts without a project, for picking them one by one in the calculator. */
-export async function getWorkSessions(): Promise<WorkSession[]> {
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    return [];
-  }
-
-  const { data, error } = await supabase
-    .from("work_sessions")
-    .select("id, seconds, ended_at")
-    .is("project_id", null)
-    .order("ended_at", { ascending: false })
-    .limit(50);
-
-  if (error) {
-    throw new Error("Não foi possível carregar os tempos do assistente.");
-  }
-
-  return data.map((row) => ({
-    id: row.id,
-    seconds: row.seconds,
-    endedAt: row.ended_at,
-  }));
-}
 
 export async function addWorkSession(part: {
   seconds: number;

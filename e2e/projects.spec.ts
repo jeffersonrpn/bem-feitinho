@@ -6,16 +6,16 @@ import { Account, button, choose, confirm, expect, test } from "./support";
 
 const PROJECT_URL = /\/projetos\/[0-9a-f]{8}-/;
 
-/** Saves a price of 4 hours of crochet, without a project. */
-async function saveLoosePrice(page: Page, name: string) {
-  await page.goto("/calculadora/croche");
-  await page.getByLabel(/Tempo total/).fill("240");
-  await page.getByLabel(/Complexidade/).fill("3");
-  await button(page, "Calcular preço").click();
-  await page.waitForURL(/resultado/);
-  await button(page, "Salvar este cálculo").click();
-  await page.getByRole("textbox", { name: "Nome do projeto" }).fill(name);
-  await confirm(page, "Salvar cálculo");
+/** Chooses how hard the work was, from 1 to 10. */
+async function chooseEffort(page: Page, level: number) {
+  await page.getByRole("radio", { name: new RegExp(`^${level} de 10`) }).check();
+}
+
+/** Fills in the price of 4 hours of crochet, which is R$ 84,00. */
+async function fillPrice(page: Page) {
+  await page.getByLabel("Horas", { exact: true }).fill("4");
+  await chooseEffort(page, 3);
+  await expect(page.getByLabel(/^Preço/)).toHaveValue(/84,00/);
 }
 
 test("UC-01: cria um projeto com total zero, e ele chega ao aparelho", async ({
@@ -42,24 +42,66 @@ test("UC-01: cria um projeto com total zero, e ele chega ao aparelho", async ({
   ]);
 });
 
-test("UC-02 UC-21: cria um projeto de um cálculo e compara o tempo com o preço", async ({
+test("UC-02 UC-21: guarda um preço em um projeto novo e compara o tempo", async ({
   page,
   account,
 }) => {
-  await saveLoosePrice(page, "Manta azul");
-
-  await page.getByRole("link", { name: "Ver preços guardados" }).click();
-  await page.getByRole("link", { name: /Manta azul/ }).click();
-  await button(page, "Criar projeto deste cálculo").click();
+  await page.goto("/");
+  await page.getByRole("link", { name: "Quanto cobrar?" }).click();
+  await expect(
+    page.getByText("Diga o tempo e o trabalho que deu"),
+  ).toBeVisible();
+  await fillPrice(page);
+  await button(page, "Guardar").click();
+  await expect(page.getByText("Dê um nome para guardar.")).toBeVisible();
+  await page.getByLabel("O que você fez?").fill("Manta azul");
+  await button(page, "Guardar").click();
   await page.waitForURL(PROJECT_URL);
   await expect(page.getByRole("heading", { name: "Manta azul" })).toBeVisible();
 
   const [project] = await account.deviceProjects();
+  expect(project).toMatchObject({ nome: "Manta azul", segundos: 0 });
   await account.addPart(3600, project.id);
   await page.reload();
   await expect(
     page.getByText("O trabalho levou 3 h a menos que o tempo do preço."),
   ).toBeVisible();
+});
+
+test("Preço: soma detalhes, mostra a conta e aceita um preço próprio", async ({
+  page,
+  account,
+}) => {
+  const id = await account.createProject("Manta");
+  const price = page.getByLabel(/^Preço/);
+  await page.goto(`/calculadora/croche/resultado`);
+  await page.waitForURL(/croche$/);
+  await button(page, "Manta").click();
+  await fillPrice(page);
+
+  await button(page, "+ Materiais").click();
+  await page.getByLabel(/^Custo com materiais/).fill("10");
+  await expect(price).toHaveValue(/98,00/);
+  await button(page, "Ver a conta").click();
+  await expect(page.getByText("Seu trabalho", { exact: true })).toBeVisible();
+  await button(page, "+ Lucro").click();
+  await page.getByLabel(/^Margem de lucro/).fill("100");
+  await expect(
+    page.getByText("O lucro precisa ser menor que 100%."),
+  ).toBeVisible();
+  await page.getByRole("button", { name: /^Tirar Margem/ }).click();
+
+  await price.fill("120,5");
+  await price.press("Enter");
+  await expect(page.getByText(/Voltar para o sugerido, R\$\s98,00/)).toBeVisible();
+  await button(page, "Guardar no projeto").click();
+  await page.waitForURL(`/projetos/${id}`);
+  await expect(page.getByRole("link", { name: /120,50/ })).toBeVisible();
+
+  // The next price starts from the last answers, and learns from the own price.
+  await page.goto(`/calculadora/croche?projeto=${id}`);
+  await expect(page.getByLabel(/^Custo com materiais/)).toHaveValue("10");
+  await expect(price).toHaveValue(/120,50/);
 });
 
 test("UC-03: lista os projetos por uso, com totais e filtro", async ({
@@ -203,7 +245,13 @@ test("Início: os links antigos abrem a lista certa, e um cálculo pode ser remo
   page,
   account,
 }) => {
-  await saveLoosePrice(page, "Manta azul");
+  // Only a price from before the projects, or of a deleted one, has no project.
+  await page.goto("/calculadora/croche");
+  await fillPrice(page);
+  await page.getByLabel("O que você fez?").fill("Manta azul");
+  await button(page, "Guardar").click();
+  await page.waitForURL(PROJECT_URL);
+  account.deleteProjects();
   const id = await account.createProject("Gorro");
   await account.device("projetos/concluir", { id });
 
@@ -222,8 +270,9 @@ test("Início: os links antigos abrem a lista certa, e um cálculo pode ser remo
   await expect(page.getByText("Manta azul")).toHaveCount(0);
 });
 
-test("Início: depois do login, volta ao cálculo que estava sendo salvo", async ({
+test("Início: depois do login, guarda o preço que estava esperando", async ({
   page,
+  account,
 }) => {
   await page.goto("/assistente");
   await page.evaluate(() =>
@@ -239,9 +288,12 @@ test("Início: depois do login, volta ao cálculo que estava sendo salvo", async
     ),
   );
   await page.goto("/");
-  await expect(button(page, "Cálculo salvo")).toBeVisible();
-  await page.goto("/historico");
+  await page.waitForURL(PROJECT_URL);
+  await expect(page.getByRole("heading", { name: "Cachecol" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /80,00/ })).toBeVisible();
+  await page.goto("/");
   await expect(page.getByRole("link", { name: /Cachecol.*80,00/ })).toBeVisible();
+  expect(await account.deviceProjects()).toHaveLength(1);
 });
 
 test("UC-19: adiciona, corrige e remove uma parte", async ({
@@ -279,60 +331,59 @@ test("UC-20: calcula o preço com o tempo do projeto e liga os dois", async ({
   await account.addPart(7860, id);
   await page.goto(`/projetos/${id}`);
   await page.getByRole("link", { name: /Calcular preço com/ }).click();
-  await expect(page.getByText("Projeto: Manta")).toBeVisible();
-  await expect(page.getByLabel(/Tempo total/)).toHaveValue("131");
+  await expect(button(page, "Manta")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByLabel("Horas", { exact: true })).toHaveValue("2");
+  await expect(page.getByLabel("Minutos", { exact: true })).toHaveValue("11");
 
-  await page.getByLabel(/Complexidade/).fill("3");
-  await button(page, "Calcular preço").click();
-  await page.waitForURL(/resultado/);
-  await page.reload();
-  await button(page, "Salvar este cálculo").click();
-  await expect(
-    page.getByRole("textbox", { name: "Nome do projeto" }),
-  ).toHaveValue("Manta");
-  await confirm(page, "Salvar cálculo");
-  await page.getByRole("link", { name: "Ver projeto" }).click();
+  await chooseEffort(page, 3);
+  await button(page, "Guardar no projeto").click();
+  await page.waitForURL(`/projetos/${id}`);
   await expect(
     page.getByText("O tempo do preço é igual ao cronometrado."),
   ).toBeVisible();
 });
 
-test("UC-20: o seletor da calculadora usa um projeto ou partes soltas", async ({
+test("UC-20: a tela de preço usa um projeto ou partes soltas", async ({
   page,
   account,
 }) => {
   const id = await account.createProject("Manta");
+  const hours = page.getByLabel("Horas", { exact: true });
+  const minutes = page.getByLabel("Minutos", { exact: true });
   await account.addPart(5400, id);
   await account.addPart(60);
+  await account.addPart(120);
   await page.goto("/calculadora/croche");
 
-  await button(page, "Usar tempo cronometrado").click();
-  await page.getByRole("checkbox").first().check();
-  await confirm(page, "Usar tempo");
-  await expect(page.getByLabel(/Tempo total/)).toHaveValue("1");
-  await expect(page.getByText(/^Projeto: /)).toHaveCount(0);
+  await page.getByRole("button", { name: /^1 min/ }).click();
+  await page.getByRole("button", { name: /^2 min/ }).click();
+  await expect(minutes).toHaveValue("3");
+  await button(page, "Somar 15 minutos").click();
+  await expect(minutes).toHaveValue("18");
+  await expect(page.getByRole("button", { name: /^1 min/ })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
 
-  await button(page, "Usar tempo cronometrado").click();
-  await page.getByRole("button", { name: /^Manta/ }).click();
-  await expect(page.getByLabel(/Tempo total/)).toHaveValue("90");
-  await expect(page.getByText("Projeto: Manta")).toBeVisible();
+  await button(page, "Manta").click();
+  await expect(hours).toHaveValue("1");
+  await expect(minutes).toHaveValue("30");
+  await expect(page.getByText("O cronômetro marcou 1 h 30 min")).toBeVisible();
 });
 
-test("UC-20: o cálculo é salvo mesmo que o projeto tenha sido excluído", async ({
+test("UC-20: o preço é guardado mesmo que o projeto tenha sido excluído", async ({
   page,
   account,
 }) => {
   const id = await account.createProject("Manta");
   await account.addPart(3600, id);
   await page.goto(`/calculadora/croche?projeto=${id}`);
-  await expect(page.getByText("Projeto: Manta")).toBeVisible();
-  await page.getByLabel(/Complexidade/).fill("3");
-  await button(page, "Calcular preço").click();
-  await page.waitForURL(/resultado/);
+  await chooseEffort(page, 3);
   account.deleteProjects();
-  await button(page, "Salvar este cálculo").click();
-  await confirm(page, "Salvar cálculo");
-  await expect(button(page, "Cálculo salvo")).toBeVisible();
+  await button(page, "Guardar no projeto").click();
+  await page.waitForURL(PROJECT_URL);
+  await expect(page.getByRole("heading", { name: "Manta" })).toBeVisible();
+  expect(page.url()).not.toContain(id);
 });
 
 test("Tatuagem: o projeto usa sessões e não aparece no aparelho", async ({
@@ -355,8 +406,8 @@ test("Tatuagem: o projeto usa sessões e não aparece no aparelho", async ({
   }
   await expect(page.getByText("2 partes")).toBeVisible();
   await page.getByRole("link", { name: /Calcular preço com/ }).click();
-  await expect(page.getByLabel(/Quantidade de sess/)).toHaveValue("2");
-  await expect(page.getByLabel(/Horas por/)).toHaveValue("1");
+  await expect(page.getByLabel("Sessões")).toHaveValue("2");
+  await expect(page.getByLabel("Horas por sessão")).toHaveValue("1");
 });
 
 test("Cada conta só vê e só altera o que é seu", async ({
@@ -387,6 +438,8 @@ test("Cada conta só vê e só altera o que é seu", async ({
   await expect(button(visitor, "Entrar com Google")).toBeVisible();
   await expect(visitor.getByText("Na sua mesa")).toHaveCount(0);
   await visitor.goto("/calculadora/croche");
-  await expect(button(visitor, "Calcular preço")).toBeVisible();
-  await expect(visitor.getByText("Usar tempo cronometrado")).toHaveCount(0);
+  await fillPrice(visitor);
+  await expect(button(visitor, "Entrar com Google e guardar")).toBeVisible();
+  await expect(visitor.getByText(/cronômetro/)).toHaveCount(0);
+  await expect(visitor.getByText("Outra coisa")).toHaveCount(0);
 });

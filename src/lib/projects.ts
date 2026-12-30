@@ -1,5 +1,5 @@
 import type { createSupabaseServerClient } from "@/lib/supabase/server";
-import type { WorkSession } from "@/domain/calculators/work-time";
+import type { WorkSession, WorkTime } from "@/domain/calculators/work-time";
 
 export type SupabaseClient = Awaited<ReturnType<typeof createSupabaseServerClient>>;
 
@@ -41,4 +41,51 @@ export async function loadProjectNames(
   }
 
   return data;
+}
+
+export type CalculatorProject = WorkTime & {
+  id: string;
+  name: string;
+  /** What the last price of the project was made with. */
+  lastInput?: Record<string, unknown>;
+};
+
+/**
+ * Projects that can receive a price: the ones in progress, and the one the
+ * person came from, even if it is already finished.
+ */
+export async function loadCalculatorProjects(
+  supabase: SupabaseClient,
+  calculatorId: string,
+  currentProjectId?: string,
+): Promise<CalculatorProject[]> {
+  const [projects, prices] = await Promise.all([
+    supabase
+      .from("project_summaries")
+      .select("id, name, total_seconds, part_count")
+      .eq("calculator_id", calculatorId)
+      .or(
+        `finished_at.is.null${currentProjectId ? `,id.eq.${currentProjectId}` : ""}`,
+      )
+      .order("last_used_at", { ascending: false }),
+    supabase
+      .from("calculations")
+      .select("project_id, input_snapshot")
+      .eq("calculator_id", calculatorId)
+      .not("project_id", "is", null)
+      .order("created_at", { ascending: false }),
+  ]);
+
+  if (projects.error || prices.error) {
+    throw new Error("Não foi possível carregar os projetos.");
+  }
+
+  return projects.data.map((row) => ({
+    id: row.id,
+    name: row.name,
+    totalSeconds: row.total_seconds,
+    partCount: row.part_count,
+    lastInput: prices.data.find((price) => price.project_id === row.id)
+      ?.input_snapshot,
+  }));
 }

@@ -55,7 +55,7 @@ export function useUndo() {
 
 export function UndoProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const pending = useRef<Removal>(undefined);
+  const pending = useRef<Removal & { from: string }>(undefined);
   const [removedIds, setRemovedIds] = useState<string[]>([]);
   const [notice, setNotice] = useState<Notice & { key: number }>();
   const [isOpen, setIsOpen] = useState(false);
@@ -89,7 +89,7 @@ export function UndoProvider({ children }: { children: ReactNode }) {
 
   function remove(removal: Removal) {
     void commitPending();
-    pending.current = removal;
+    pending.current = { ...removal, from: pathname };
     setRemovedIds((current) => [...current, removal.id]);
     say({
       text: removal.text,
@@ -108,7 +108,10 @@ export function UndoProvider({ children }: { children: ReactNode }) {
   });
 
   const handlePageChange = useEffectEvent((path: string) => {
-    if (pending.current?.path !== path) {
+    const removal = pending.current;
+
+    // A quick click can come before this first runs, still on the old page.
+    if (removal && path !== removal.path && path !== removal.from) {
       finishPending();
     }
   });

@@ -3,6 +3,7 @@ import { Bonbon, Nunito } from "next/font/google";
 import { AppRouterCacheProvider } from "@mui/material-nextjs/v15-appRouter";
 
 import { AppHeader } from "@/components/AppHeader/AppHeader";
+import { UndoProvider } from "@/components/Undo/UndoProvider";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 import { AppThemeProvider } from "./theme-provider";
@@ -45,11 +46,13 @@ export default async function RootLayout({
       <body suppressHydrationWarning>
         <AppRouterCacheProvider>
           <AppThemeProvider>
-            <AppHeader
-              isAuthenticated={Boolean(user)}
-              hasDevice={Boolean(deviceCount)}
-            />
-            {children}
+            <UndoProvider>
+              <AppHeader
+                isAuthenticated={Boolean(user)}
+                hasDevice={Boolean(deviceCount)}
+              />
+              {children}
+            </UndoProvider>
           </AppThemeProvider>
         </AppRouterCacheProvider>
       </body>

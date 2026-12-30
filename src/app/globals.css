@@ -131,10 +131,6 @@ a {
   padding-bottom: calc(32px + env(safe-area-inset-bottom, 0px));
 }
 
-.history-card .MuiCardContent-root {
-  padding: 14px 16px;
-}
-
 .result-row {
   display: flex;
   align-items: baseline;
@@ -148,17 +144,6 @@ a {
   flex-shrink: 0;
   text-align: right;
   white-space: nowrap;
-}
-
-.project-dialog-actions {
-  display: grid;
-  grid-template-columns: 1fr 1.2fr;
-  gap: 0.5rem;
-  padding: 16px 24px 20px;
-}
-
-.project-dialog-actions .MuiButton-root {
-  min-height: 48px;
 }
 
 @media (min-width: 700px) {

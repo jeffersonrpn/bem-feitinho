@@ -1,0 +1,70 @@
+.stepper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  max-width: 420px;
+  margin-top: 8px;
+}
+
+.stepper button {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border: 0;
+  border-radius: 24px;
+  background: #ddeedf;
+  color: #08664f;
+  font-size: 1.625rem;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.stepper button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0 10px;
+}
+
+.value label {
+  font-size: 1.25rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.value input {
+  box-sizing: content-box;
+  height: 44px;
+  margin-right: 4px;
+  padding: 0 2px;
+  border: 0;
+  border-bottom: 2px dashed #b9a98c;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 2rem;
+  font-weight: 900;
+  text-align: center;
+}
+
+.value input {
+  appearance: textfield;
+}
+
+.value input::-webkit-inner-spin-button {
+  appearance: none;
+}
+
+.stepper button:focus-visible,
+.stepper input:focus-visible {
+  outline: 3px solid #08664f;
+  outline-offset: 2px;
+}

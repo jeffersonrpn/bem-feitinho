@@ -2,7 +2,7 @@ import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { createInterface } from "node:readline";
 
-import { test as base, type Page } from "@playwright/test";
+import { expect, test as base, type Page } from "@playwright/test";
 
 import {
   DATABASE,
@@ -12,7 +12,7 @@ import {
   SITE_URL,
 } from "./local.mjs";
 
-export { expect } from "@playwright/test";
+export { expect };
 
 /** Runs SQL as the database owner. Only for ids and values made by the tests. */
 function sql(command: string) {
@@ -171,7 +171,25 @@ export async function confirm(page: Page, name: string) {
   await dialog.waitFor({ state: "detached" });
 }
 
-export async function choose(page: Page, option: string | RegExp) {
-  await page.getByRole("dialog").getByRole("combobox").click();
-  await page.getByRole("option", { name: option }).click();
+/** Opens the row of a part, such as "10 min". */
+export async function openPart(page: Page, duration: string) {
+  await page
+    .getByRole("button", { name: new RegExp(`^Parte de ${duration},`) })
+    .click();
+}
+
+/** Closes the notice, which ends the time to undo and really deletes. */
+export async function closeNotice(page: Page) {
+  const saved = page.waitForResponse(
+    (response) => response.request().method() === "POST",
+  );
+  await button(page, "Fechar aviso").click();
+  await (await saved).finished();
+}
+
+/** Changes the name on the page of the project. */
+export async function rename(page: Page, name: string) {
+  await page.getByLabel("Nome do projeto").fill(name);
+  await page.getByLabel("Nome do projeto").press("Enter");
+  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
 }

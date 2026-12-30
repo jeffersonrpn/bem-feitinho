@@ -1,0 +1,416 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-width: 1000px;
+  min-height: calc(100svh - 70px);
+  margin-inline: auto;
+  padding: 14px 20px calc(24px + env(safe-area-inset-bottom, 0px));
+}
+
+.page p,
+.page h2,
+.page h3 {
+  margin: 0;
+}
+
+.page h3 {
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+.page button {
+  color: inherit;
+  cursor: pointer;
+}
+
+.page button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.title,
+.name {
+  margin: 0;
+  font-size: 1.875rem;
+  font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.kind,
+.empty {
+  color: #6b5d50;
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.name {
+  display: grid;
+  margin-top: 2px;
+}
+
+.name::after {
+  visibility: hidden;
+  white-space: pre-wrap;
+  content: attr(data-text);
+}
+
+.name::after,
+.name textarea {
+  grid-area: 1 / 1;
+  min-width: 0;
+  padding: 2px 0 4px;
+  border: 0;
+  border-bottom: 2px dashed #b9a98c;
+  font: inherit;
+  letter-spacing: inherit;
+  overflow-wrap: anywhere;
+}
+
+.name textarea {
+  width: 100%;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  resize: none;
+  overflow: hidden;
+}
+
+.name textarea:focus {
+  border-bottom: 2px solid #52b69a;
+  outline: none;
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.price,
+.noPrice {
+  display: block;
+  padding: 14px 18px 8px;
+  border-radius: 12px 28px 28px 12px;
+  background: #f5d778;
+}
+
+.noPrice {
+  padding-block: 18px;
+  font-size: 1.25rem;
+  font-weight: 900;
+  text-decoration: none;
+}
+
+.priceTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.priceTop strong {
+  font-size: 2rem;
+  font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.priceTop a,
+.link,
+.dangerLink {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 1rem;
+  font-weight: 800;
+  text-decoration: underline 2px #b98419;
+  text-underline-offset: 4px;
+}
+
+.page .dangerLink {
+  color: #8f352e;
+  text-decoration-color: #d45f56;
+}
+
+.price p {
+  color: #5a431a;
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+/* Elements inside details do not inherit the border-box of the page. */
+.price summary,
+.price details a {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding-block: 10px;
+  color: #5a431a;
+  font-weight: 800;
+}
+
+.price summary {
+  cursor: pointer;
+}
+
+.price details a {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  border-top: 2px dotted #b98419;
+}
+
+.workTop {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 12px;
+}
+
+.workTop h2 {
+  white-space: nowrap;
+  color: #08664f;
+  font-size: 2rem;
+  font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.workTop span {
+  color: #6b5d50;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.parts {
+  margin: 6px -10px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.part,
+.partOpen {
+  --stitch: #138b70;
+  border-radius: 20px;
+}
+
+.parts > :nth-child(4n + 2) {
+  --stitch: #d45f56;
+}
+
+.parts > :nth-child(4n + 3) {
+  --stitch: #b98419;
+}
+
+.parts > :nth-child(4n + 4) {
+  --stitch: #8d77be;
+}
+
+.partOpen {
+  background: #fffcf2;
+}
+
+.partButton {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 54px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 20px;
+  background: none;
+  text-align: left;
+}
+
+.partInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.partInfo small {
+  color: #6b5d50;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.partTime {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.0625rem;
+  font-weight: 900;
+}
+
+.partTime svg {
+  fill: none;
+  stroke: #6b5d50;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.partOpen .partTime svg {
+  transform: rotate(180deg);
+}
+
+.editor,
+.addForm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.editor {
+  padding: 6px 10px 8px;
+}
+
+.editor h3:not(:first-child) {
+  margin-top: 8px;
+}
+
+.link,
+.dangerLink {
+  align-self: flex-start;
+}
+
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pills button,
+.addPart {
+  max-width: 100%;
+  min-height: 44px;
+  padding: 4px 14px;
+  border: 2px dashed #b9a98c;
+  border-radius: 22px;
+  background: #fffcf2;
+  font-size: 0.9375rem;
+  font-weight: 800;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.addPart {
+  margin-top: 10px;
+}
+
+.page .confirm {
+  min-height: 48px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 20px;
+  background: #138b70;
+  color: #fffdf5;
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+.addForm {
+  margin-top: 10px;
+  padding: 14px 16px;
+  border: 2px dashed #52b69a;
+  border-radius: 26px;
+}
+
+.addForm > label {
+  margin-top: 6px;
+  color: #6b5d50;
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.addForm > label input {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 4px;
+  border: 0;
+  border-bottom: 3px solid #52b69a;
+  border-radius: 0;
+  background: transparent;
+  color: #493b31;
+  font-size: 1.0625rem;
+  font-weight: 800;
+}
+
+.addActions {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+}
+
+.page .error {
+  color: #8f352e;
+  font-size: 0.9375rem;
+  font-weight: 800;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: auto;
+  padding-top: 8px;
+}
+
+.page .finish {
+  min-height: 50px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: 25px;
+  background: #ddeedf;
+  color: #08664f;
+  font-size: 1.0625rem;
+  font-weight: 900;
+}
+
+.page a:focus-visible,
+.page button:focus-visible,
+.page summary:focus-visible {
+  outline: 3px solid #08664f;
+  outline-offset: 2px;
+}
+
+@media (min-width: 900px) {
+  .page:has(.side) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 360px;
+    grid-template-rows: auto auto auto 1fr;
+    align-content: start;
+    column-gap: 40px;
+    padding-top: 24px;
+  }
+
+  .page:has(.side) .top {
+    grid-column: 1 / -1;
+  }
+
+  .side,
+  .page:has(.side) .actions {
+    grid-column: 2;
+  }
+
+  .page:has(.side) .actions {
+    margin-top: 0;
+  }
+
+  .page:has(.side) .work {
+    grid-row: 2 / span 3;
+    grid-column: 1;
+  }
+}

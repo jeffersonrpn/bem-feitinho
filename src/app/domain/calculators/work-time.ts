@@ -22,22 +22,6 @@ export function formatDuration(seconds: number) {
 
 export const MAX_PART_SECONDS = 86_400;
 
-/** Reads a duration typed as hours and minutes. Null means it is not valid. */
-export function parseDuration(hours: string, minutes: string) {
-  const parsedHours = Number(hours || 0);
-  const parsedMinutes = Number(minutes || 0);
-  const seconds = parsedHours * 3600 + parsedMinutes * 60;
-
-  return Number.isInteger(parsedHours) &&
-    Number.isInteger(parsedMinutes) &&
-    parsedHours >= 0 &&
-    parsedMinutes >= 0 &&
-    seconds > 0 &&
-    seconds <= MAX_PART_SECONDS
-    ? seconds
-    : null;
-}
-
 export type WorkTime = {
   totalSeconds: number;
   partCount: number;

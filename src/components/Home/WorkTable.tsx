@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Alert, Container } from "@mui/material";
 
+import { Removable } from "@/components/Undo/UndoProvider";
 import { getCalculatorRouteSegment } from "@/domain/calculators/routes";
 import { formatDuration } from "@/domain/calculators/work-time";
 import { formatDate, formatMoney } from "@/lib/format";
@@ -72,49 +73,52 @@ export async function WorkTable({ supabase, open }: WorkTableProps) {
           const price = priceOf(project.id);
 
           return (
-            <Link
-              key={project.id}
-              href={`/projetos/${project.id}`}
-              className={styles.project}
-            >
-              <span className={styles.projectTop}>
-                <h2>{project.name}</h2>
-                {price !== undefined && (
-                  <span className={styles.price}>{formatMoney(price)}</span>
-                )}
-              </span>
-              <Stitches seconds={project.total_seconds} />
-              <span className={styles.time}>
-                {project.total_seconds > 0
-                  ? `${formatDuration(project.total_seconds)} de trabalho`
-                  : "Ainda não começou"}
-              </span>
-            </Link>
+            <Removable key={project.id} id={project.id}>
+              <Link
+                href={`/projetos/${project.id}`}
+                className={styles.project}
+              >
+                <span className={styles.projectTop}>
+                  <h2>{project.name}</h2>
+                  {price !== undefined && (
+                    <span className={styles.price}>{formatMoney(price)}</span>
+                  )}
+                </span>
+                <Stitches seconds={project.total_seconds} />
+                <span className={styles.time}>
+                  {project.total_seconds > 0
+                    ? `${formatDuration(project.total_seconds)} de trabalho`
+                    : "Ainda não começou"}
+                </span>
+              </Link>
+            </Removable>
           );
         })}
         <NewProject />
       </div>
 
-      <LoosePart
-        part={
-          loosePart && {
+      {loosePart && (
+        <LoosePart
+          part={{
             id: loosePart.id,
             seconds: loosePart.seconds,
             endedAt: loosePart.ended_at,
-          }
-        }
-        count={parts.count ?? 0}
-        projects={current.map(({ id, name }) => ({ id, name }))}
-      />
+          }}
+          count={parts.count ?? 0}
+          projects={current.map(({ id, name }) => ({ id, name }))}
+        />
+      )}
 
       {finished.length > 0 && (
         <details className={styles.more} open={open === "prontos"}>
           <summary>Projetos prontos ({finished.length})</summary>
           {finished.map((project) => (
-            <Link key={project.id} href={`/projetos/${project.id}`}>
-              <h2>{project.name}</h2>
-              <span>{formatDuration(project.total_seconds)}</span>
-            </Link>
+            <Removable key={project.id} id={project.id}>
+              <Link href={`/projetos/${project.id}`}>
+                <h2>{project.name}</h2>
+                <span>{formatDuration(project.total_seconds)}</span>
+              </Link>
+            </Removable>
           ))}
         </details>
       )}

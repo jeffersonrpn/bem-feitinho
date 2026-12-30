@@ -20,8 +20,8 @@ struct App {
   void (*atualizar)();
 };
 App apps[] = {
-  {"Hora do Croch\x88", ICONE_CROCHE, {CROCHE_0, CROCHE_1}, cronEntrar, cronEvento, cronAtualizar},
-  {"Ajustes", ICONE_AJUSTES, {AJUSTES_0, AJUSTES_1}, ajEntrar, ajEvento, ajAtualizar},
+  {"Hora do Croch\x88", ICONE_CROCHE, {GATO_CROCHE_1, GATO_CROCHE_2}, cronEntrar, cronEvento, cronAtualizar},
+  {"Ajustes", ICONE_AJUSTES, {GATO_AJUSTES_1, GATO_AJUSTES_2}, ajEntrar, ajEvento, ajAtualizar},
 };
 const int TOTAL = sizeof(apps) / sizeof(apps[0]);
 const int AJUSTES = TOTAL - 1;  // sempre o último, à direita
@@ -40,7 +40,7 @@ void sinalWifi() {
 }
 void desenharMenu() {
   menuQuadro = millis() / 500;
-  desenho(SALA, 0, 0, 128, 128, PALETA_SALA, false);
+  desenho(CENARIO_MENU, 0, 0, 128, 128);
   gato(apps[selecionado].gato[menuQuadro % 2], 35, 47);
   painel(2, 2, 124, 15, PAPEL);
   tft.setTextColor(TINTA);

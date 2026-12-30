@@ -136,9 +136,9 @@ void cronDesenharTempo() {
   if (trabPausouSozinho()) { cronDesenharSozinho(); return; }
   TrabEstado e = trabEstado();
   char t[32];
-  cena(trabNome().substring(0, 19).c_str(), 64);
-  const uint8_t* passos[4] = {CROCHE_0, CROCHE_1, CROCHE_2, CROCHE_1};
-  gato(e == PAUSADO ? CROCHE_PAUSA : passos[e == RODANDO ? cronQuadro % 4 : 0], 35, 35);
+  cena(trabNome().substring(0, 19).c_str(), CENARIO_CRONOMETRO);
+  const uint8_t* passos[4] = {GATO_CROCHE_1, GATO_CROCHE_2, GATO_CROCHE_3, GATO_CROCHE_2};
+  gato(e == PAUSADO ? GATO_CROCHE_PAUSA : passos[e == RODANDO ? cronQuadro % 4 : 0], 35, 35);
   if (e == PAUSADO) {
     tft.setTextColor(ROXO);
     centralizado("z", 92, 47);
@@ -175,8 +175,8 @@ void cronDesenharTempo() {
 
 // ---------- Confirmações ----------
 void cronConfirmar(const char* pergunta, const String& projeto, const char* nota) {
-  cena("Hora do Croch\x88", 62);
-  gato(CROCHE_0, 14, 23);
+  cena("Hora do Croch\x88", CENARIO_CONVERSA);
+  gato(GATO_CROCHE_1, 14, 23);
   cronBalao(PAPEL, '?', AZUL);
   caixa();
   centralizado(pergunta, 64, 82);

@@ -19,9 +19,9 @@ TelaSite siteDesenhada = SITE_STATUS;
 // O visor do gato projeta um feixe com o alvo; o sinal no centro mostra o estado
 void siteCena(char sinal, uint16_t cor, bool animado) {
   int f = animado ? siteQuadro % 4 : 0;
-  cena("Sync", 62);
+  cena("Sync", CENARIO_CONVERSA);
   tft.fillTriangle(44, 43, 127, 23, 127, 69, FEIXE);
-  gato(siteQuadro % 2 ? SYNC_1 : SYNC_0, 0, 23);
+  gato(siteQuadro % 2 ? GATO_SYNC_2 : GATO_SYNC_1, 0, 23);
   // Cantos do alvo
   const int cx = 101, cy = 46, m = 14 + f % 2;
   for (int i = 0; i < 4; i++) {

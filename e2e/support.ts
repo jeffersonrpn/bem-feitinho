@@ -178,13 +178,17 @@ export async function openPart(page: Page, duration: string) {
     .click();
 }
 
-/** Closes the notice, which ends the time to undo and really deletes. */
+/**
+ * Closes the notice, which ends the time to undo and really deletes. The site
+ * only answers after deleting. It does not wait for the end of the answer,
+ * because the browser of the CI does not always report it.
+ */
 export async function closeNotice(page: Page) {
   const saved = page.waitForResponse(
     (response) => response.request().method() === "POST",
   );
   await button(page, "Fechar aviso").click();
-  await (await saved).finished();
+  expect((await saved).ok()).toBe(true);
 }
 
 /** Changes the name on the page of the project. */

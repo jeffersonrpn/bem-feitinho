@@ -2,7 +2,16 @@ import { randomUUID } from "node:crypto";
 
 import type { Page } from "@playwright/test";
 
-import { Account, button, choose, confirm, expect, test } from "./support";
+import {
+  Account,
+  button,
+  closeNotice,
+  confirm,
+  expect,
+  openPart,
+  rename,
+  test,
+} from "./support";
 
 const PROJECT_URL = /\/projetos\/[0-9a-f]{8}-/;
 
@@ -36,7 +45,7 @@ test("UC-01: cria um projeto com total zero, e ele chega ao aparelho", async ({
   await expect(
     page.getByRole("heading", { name: 'Tapete "João" 🧶' }),
   ).toBeVisible();
-  await expect(page.getByText("0 min", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "0 min" })).toBeVisible();
   expect(await account.deviceProjects()).toEqual([
     { id: expect.any(String), nome: "Tapete Joao", segundos: 0 },
   ]);
@@ -64,7 +73,7 @@ test("UC-02 UC-21: guarda um preço em um projeto novo e compara o tempo", async
   await account.addPart(3600, project.id);
   await page.reload();
   await expect(
-    page.getByText("O trabalho levou 3 h a menos que o tempo do preço."),
+    page.getByText("O trabalho tem 3 h a menos que o preço."),
   ).toBeVisible();
 });
 
@@ -96,7 +105,7 @@ test("Preço: soma detalhes, mostra a conta e aceita um preço próprio", async 
   await expect(page.getByText(/Voltar para o sugerido, R\$\s98,00/)).toBeVisible();
   await button(page, "Guardar no projeto").click();
   await page.waitForURL(`/projetos/${id}`);
-  await expect(page.getByRole("link", { name: /120,50/ })).toBeVisible();
+  await expect(page.getByText(/120,50/).first()).toBeVisible();
 
   // The next price starts from the last answers, and learns from the own price.
   await page.goto(`/calculadora/croche?projeto=${id}`);
@@ -135,10 +144,13 @@ test("UC-04: renomeia um projeto criado no aparelho", async ({
 }) => {
   const id = await account.createProject("Projeto novo 1");
   await page.goto(`/projetos/${id}`);
-  await button(page, "Renomear").click();
-  await page.getByLabel("Nome do projeto").fill("Cachecol");
-  await confirm(page, "Salvar nome");
-  await expect(page.getByRole("heading", { name: "Cachecol" })).toBeVisible();
+  await rename(page, "Cachecol");
+
+  // An empty name is not saved, and the old one comes back.
+  const name = page.getByLabel("Nome do projeto");
+  await name.fill(" ");
+  await name.blur();
+  await expect(name).toHaveValue("Cachecol");
 
   // The device may resend the creation. It must not bring the old name back.
   const again = await account.device("projetos", { id, nome: "Projeto novo 1" });
@@ -152,19 +164,25 @@ test("UC-05: conclui e reabre um projeto", async ({ page, account }) => {
   const id = await account.createProject("Manta");
   await account.createProject("Gorro");
   await page.goto(`/projetos/${id}`);
-  await button(page, "Concluir").click();
-  await expect(button(page, "Reabrir")).toBeVisible();
+  await button(page, "Terminei!").click();
+  await page.waitForURL("/");
+  await expect(page.getByText("Manta ficou pronto!")).toBeVisible();
+  await expect(page.getByText("Projetos prontos (1)")).toBeVisible();
   expect((await account.deviceProjects()).map(({ nome }) => nome)).toEqual([
     "Gorro",
   ]);
+  await button(page, "Desfazer").click();
+  await expect(page.getByText("Projetos prontos (1)")).toHaveCount(0);
+  expect(await account.deviceProjects()).toHaveLength(2);
 
   // RN-04: a part timed before still goes to the finished project.
+  await account.device("projetos/concluir", { id });
   await account.addPart(120, id);
-  await page.reload();
-  await expect(page.getByText("1 parte", { exact: true })).toBeVisible();
+  await page.goto(`/projetos/${id}`);
+  await expect(page.getByText(/^1 parte,/)).toBeVisible();
 
-  await button(page, "Reabrir").click();
-  await expect(button(page, "Concluir")).toBeVisible();
+  await button(page, "Voltar para a mesa").click();
+  await expect(button(page, "Terminei!")).toBeVisible();
   expect((await account.deviceProjects())[0]).toEqual({
     id,
     nome: "Manta",
@@ -179,9 +197,17 @@ test("UC-06: excluir um projeto mantém as partes, sem projeto", async ({
   const id = await account.createProject("Manta");
   const part = await account.addPart(3600, id);
   await page.goto(`/projetos/${id}`);
-  await button(page, "Excluir").click();
-  await page.getByRole("dialog").getByRole("button", { name: "Excluir" }).click();
+  await button(page, "Excluir projeto").click();
   await page.waitForURL("/");
+  await expect(page.getByRole("link", { name: /^Manta/ })).toHaveCount(0);
+  await button(page, "Desfazer").click();
+  await expect(page.getByRole("link", { name: /^Manta/ })).toBeVisible();
+  expect(await account.deviceProjects()).toHaveLength(1);
+
+  await page.getByRole("link", { name: /^Manta/ }).click();
+  await button(page, "Excluir projeto").click();
+  await page.waitForURL("/");
+  await closeNotice(page);
   await expect(page.getByText("1 h sem projeto. De qual é?")).toBeVisible();
 
   const finish = await account.device("projetos/concluir", { id });
@@ -206,15 +232,14 @@ test("UC-17 UC-18: move partes, e os totais dos dois projetos mudam", async ({
   await account.addPart(600);
 
   await page.goto(`/projetos/${blanket}`);
-  await page.getByRole("button", { name: /^Mover parte de 1 h 30 min/ }).click();
-  await choose(page, "Gorro");
-  await confirm(page, "Mover");
-  await expect(page.getByText("1 parte", { exact: true })).toBeVisible();
+  await openPart(page, "1 h 30 min");
+  await button(page, "Gorro").click();
+  await expect(page.getByText(/^1 parte,/)).toBeVisible();
 
   await page.goto("/projetos/sem-projeto");
-  await page.getByRole("button", { name: /^Mover parte de 10 min/ }).click();
-  await choose(page, "Gorro");
-  await confirm(page, "Mover");
+  await openPart(page, "10 min");
+  await button(page, "Gorro").click();
+  await expect(page.getByText("Foi para Gorro")).toBeVisible();
 
   const totals = (await account.deviceProjects()).map(
     ({ nome, segundos }) => [nome, segundos],
@@ -290,6 +315,7 @@ test("Início: depois do login, guarda o preço que estava esperando", async ({
   await page.goto("/");
   await page.waitForURL(PROJECT_URL);
   await expect(page.getByRole("heading", { name: "Cachecol" })).toBeVisible();
+  await page.getByText("Ver o preço guardado").click();
   await expect(page.getByRole("link", { name: /80,00/ })).toBeVisible();
   await page.goto("/");
   await expect(page.getByRole("link", { name: /Cachecol.*80,00/ })).toBeVisible();
@@ -302,24 +328,39 @@ test("UC-19: adiciona, corrige e remove uma parte", async ({
 }) => {
   const id = await account.createProject("Manta");
   const total = async () => (await account.deviceProjects())[0].segundos;
-  const dialog = page.getByRole("dialog");
+  const minutes = page.getByLabel("Minutos", { exact: true });
   await page.goto(`/projetos/${id}`);
 
-  await button(page, "Adicionar parte").click();
-  await button(page, "Adicionar").click();
-  await expect(dialog.getByText("Informe uma duração")).toBeVisible();
-  await dialog.getByLabel("Minutos").fill("70");
-  await confirm(page, "Adicionar");
+  await button(page, "+ Somar um tempo que faltou").click();
+  await button(page, "Somar").click();
+  await expect(page.getByText("Informe um tempo de 1 minuto")).toBeVisible();
+  await minutes.fill("70");
+  await button(page, "Somar").click();
+  await expect(page.getByRole("heading", { name: "1 h 10 min" })).toBeVisible();
   expect(await total()).toBe(4200);
 
-  await page.getByRole("button", { name: /^Corrigir parte de 1 h 10 min/ }).click();
-  await dialog.getByLabel("Horas", { exact: true }).fill("2");
-  await confirm(page, "Salvar");
-  expect(await total()).toBe(7800);
+  await openPart(page, "1 h 10 min");
+  await page.getByLabel("Horas", { exact: true }).fill("2");
+  await button(page, "Tirar 5 minutos").click();
+  await button(page, "Guardar este tempo").click();
+  await expect(page.getByRole("heading", { name: "2 h 5 min" })).toBeVisible();
+  expect(await total()).toBe(7500);
+  await button(page, "Desfazer").click();
+  await expect(page.getByRole("heading", { name: "1 h 10 min" })).toBeVisible();
+  expect(await total()).toBe(4200);
 
-  await page.getByRole("button", { name: /^Remover parte de 2 h 10 min/ }).click();
-  await confirm(page, "Remover");
-  await expect(page.getByText("Nenhuma parte cronometrada.")).toBeVisible();
+  await openPart(page, "1 h 10 min");
+  await button(page, "Apagar esta parte").click();
+  await expect(page.getByRole("heading", { name: "0 min" })).toBeVisible();
+  await button(page, "Desfazer").click();
+  await expect(page.getByRole("heading", { name: "1 h 10 min" })).toBeVisible();
+  expect(await total()).toBe(4200);
+
+  // Leaving the page ends the time to undo.
+  await openPart(page, "1 h 10 min");
+  await button(page, "Apagar esta parte").click();
+  await page.getByRole("link", { name: "Meus projetos" }).click();
+  await expect(page.getByText("Ainda não começou")).toBeVisible();
   expect(await total()).toBe(0);
 });
 
@@ -330,7 +371,7 @@ test("UC-20: calcula o preço com o tempo do projeto e liga os dois", async ({
   const id = await account.createProject("Manta");
   await account.addPart(7860, id);
   await page.goto(`/projetos/${id}`);
-  await page.getByRole("link", { name: /Calcular preço com/ }).click();
+  await page.getByRole("link", { name: "Quanto cobrar por este?" }).click();
   await expect(button(page, "Manta")).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByLabel("Horas", { exact: true })).toHaveValue("2");
   await expect(page.getByLabel("Minutos", { exact: true })).toHaveValue("11");
@@ -339,7 +380,7 @@ test("UC-20: calcula o preço com o tempo do projeto e liga os dois", async ({
   await button(page, "Guardar no projeto").click();
   await page.waitForURL(`/projetos/${id}`);
   await expect(
-    page.getByText("O tempo do preço é igual ao cronometrado."),
+    page.getByText("Feito com o tempo certinho."),
   ).toBeVisible();
 });
 
@@ -400,12 +441,13 @@ test("Tatuagem: o projeto usa sessões e não aparece no aparelho", async ({
   expect(await account.deviceProjects()).toEqual([]);
 
   for (const minutes of ["50", "70"]) {
-    await button(page, "Adicionar parte").click();
-    await page.getByRole("dialog").getByLabel("Minutos").fill(minutes);
-    await confirm(page, "Adicionar");
+    await button(page, "+ Somar um tempo que faltou").click();
+    await page.getByLabel("Minutos", { exact: true }).fill(minutes);
+    await button(page, "Somar").click();
+    await expect(button(page, "Somar")).toHaveCount(0);
   }
-  await expect(page.getByText("2 partes")).toBeVisible();
-  await page.getByRole("link", { name: /Calcular preço com/ }).click();
+  await expect(page.getByText(/^2 partes,/)).toBeVisible();
+  await page.getByRole("link", { name: "Quanto cobrar por este?" }).click();
   await expect(page.getByLabel("Sessões")).toHaveValue("2");
   await expect(page.getByLabel("Horas por sessão")).toHaveValue("1");
 });

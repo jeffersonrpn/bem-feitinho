@@ -1,6 +1,14 @@
 import type { Page } from "@playwright/test";
 
-import { type Assistant, button, choose, confirm, expect, test } from "./support";
+import {
+  type Assistant,
+  button,
+  closeNotice,
+  expect,
+  openPart,
+  rename,
+  test,
+} from "./support";
 
 // Both sides of the contract: the assistant's real logic and the real site.
 
@@ -13,18 +21,16 @@ async function pair(page: Page, assistant: Assistant) {
   return state;
 }
 
-async function rename(page: Page, id: string, name: string) {
+async function renameProject(page: Page, id: string, name: string) {
   await page.goto(`/projetos/${id}`);
-  await button(page, "Renomear").click();
-  await page.getByLabel("Nome do projeto").fill(name);
-  await confirm(page, "Salvar nome");
+  await rename(page, name);
 }
 
 async function remove(page: Page, id: string) {
   await page.goto(`/projetos/${id}`);
-  await button(page, "Excluir").click();
-  await page.getByRole("dialog").getByRole("button", { name: "Excluir" }).click();
+  await button(page, "Excluir projeto").click();
   await page.waitForURL("/");
+  await closeNotice(page);
 }
 
 test("UC-12: o que foi feito antes de conectar chega ao site", async ({
@@ -82,7 +88,7 @@ test("UC-14 UC-24: cria e cronometra sem internet, desliga e envia depois", asyn
     projects: [{ name: "Projeto novo 1", seconds: 180 }],
   });
   await page.goto(`/projetos/${state.projects[0].id}`);
-  await expect(page.getByText("2 partes")).toBeVisible();
+  await expect(page.getByText(/^2 partes,/)).toBeVisible();
 });
 
 test("UC-04: o nome dado no site chega ao aparelho sem acento e cortado", async ({
@@ -92,7 +98,7 @@ test("UC-04: o nome dado no site chega ao aparelho sem acento e cortado", async 
   await pair(page, assistant);
   await assistant.run("create");
   const [{ id }] = (await assistant.timePart(300)).projects;
-  await rename(page, id, 'Manta "São João" com franjas 🧶');
+  await renameProject(page, id, 'Manta "São João" com franjas 🧶');
   expect(await assistant.run("open")).toMatchObject({
     current: "Manta Sao Joao com ",
     projects: [{ id, seconds: 300 }],
@@ -128,7 +134,7 @@ test("UC-25: voltar ao nome que o aparelho mostra mantém o nome completo", asyn
 }) => {
   await pair(page, assistant);
   const [{ id }] = (await assistant.run("create")).projects;
-  await rename(page, id, "Manta de bebê com franjas");
+  await renameProject(page, id, "Manta de bebê com franjas");
   await assistant.run("open");
   await assistant.run("wifi off");
   await assistant.run("rename Outro nome");
@@ -152,14 +158,18 @@ test("UC-18 UC-19: mudanças nas partes feitas no site mudam o total no aparelho
   const [{ id }] = (await assistant.timePart(1200)).projects;
 
   await page.goto("/projetos/sem-projeto");
-  await page.getByRole("button", { name: /^Mover parte de 10 min/ }).click();
-  await choose(page, "Projeto novo 1");
-  await confirm(page, "Mover");
+  await openPart(page, "10 min");
+  await button(page, "Projeto novo 1").click();
+  await expect(page.getByText("Foi para Projeto novo 1")).toBeVisible();
   expect((await assistant.run("open")).total).toBe(1800);
 
   await page.goto(`/projetos/${id}`);
-  await page.getByRole("button", { name: /^Remover parte de 20 min/ }).click();
-  await confirm(page, "Remover");
+  await openPart(page, "20 min");
+  await button(page, "Apagar esta parte").click();
+  await expect(page.getByText("Parte apagada")).toBeVisible();
+  // The assistant only knows about it when there is nothing more to undo.
+  expect((await assistant.run("open")).total).toBe(1800);
+  await closeNotice(page);
   expect((await assistant.run("open")).total).toBe(600);
 });
 
@@ -194,9 +204,9 @@ test("UC-05 UC-23: concluir em um lado vale no outro", async ({
   ]);
 
   await page.goto(`/projetos/${id}`);
-  await expect(page.getByText("1 parte", { exact: true })).toBeVisible();
-  await button(page, "Reabrir").click();
-  await expect(button(page, "Concluir")).toBeVisible();
+  await expect(page.getByText(/^1 parte,/)).toBeVisible();
+  await button(page, "Voltar para a mesa").click();
+  await expect(button(page, "Terminei!")).toBeVisible();
   expect((await assistant.run("open")).projects).toEqual([
     { id, name: "Projeto novo 1", seconds: 60 },
   ]);
@@ -204,15 +214,15 @@ test("UC-05 UC-23: concluir em um lado vale no outro", async ({
   // RN-04: finished on the site while a part is open on the device.
   await assistant.run("select Projeto novo 1");
   await assistant.run("work 30");
-  await button(page, "Concluir").click();
-  await expect(button(page, "Reabrir")).toBeVisible();
+  await button(page, "Terminei!").click();
+  await page.waitForURL("/");
   expect((await assistant.run("open")).projects).toEqual([]);
   expect(await assistant.run("store")).toMatchObject({
     pending: false,
     current: "Sem projeto",
   });
-  await page.reload();
-  await expect(page.getByText("2 partes")).toBeVisible();
+  await page.goto(`/projetos/${id}`);
+  await expect(page.getByText(/^2 partes,/)).toBeVisible();
 });
 
 test("UC-06: projeto excluído no site com parte e conclusão na fila", async ({
@@ -234,7 +244,7 @@ test("UC-06: projeto excluído no site com parte e conclusão na fila", async ({
     "GET /api/dispositivo/projetos 200",
   ]);
   await page.goto("/projetos/sem-projeto");
-  await expect(page.getByText("Total: 15 min")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "15 min" })).toBeVisible();
 });
 
 test("RN-03 RN-04: respostas perdidas não repetem projeto nem tempo", async ({
@@ -246,7 +256,7 @@ test("RN-03 RN-04: respostas perdidas não repetem projeto nem tempo", async ({
   const created = await assistant.run("create");
   expect(created.requests).toEqual(["POST /api/dispositivo/projetos 201"]);
   const [{ id }] = created.projects;
-  await rename(page, id, "Cachecol");
+  await renameProject(page, id, "Cachecol");
   await assistant.timePart(60);
 
   await assistant.run("lose nothing");

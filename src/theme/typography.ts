@@ -1,7 +1,6 @@
 import { TypographyVariantsOptions } from "@mui/material/styles";
 
 export const typography = (
-  bonbonFontFamily: string,
   nunitoFontFamily: string,
 ): TypographyVariantsOptions => ({
   fontFamily: [
@@ -13,13 +12,6 @@ export const typography = (
     "sans-serif",
   ].join(","),
 
-  // Custom brand typography.
-  brand: {
-    fontFamily: bonbonFontFamily,
-    fontSize: "2.5rem",
-    fontWeight: 400,
-    lineHeight: 1,
-  },
   h1: {
     fontSize: "2rem",
     fontWeight: 800,

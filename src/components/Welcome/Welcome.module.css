@@ -1,0 +1,85 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 22px;
+  max-width: 760px;
+  min-height: calc(100svh - 70px);
+  margin-inline: auto;
+  padding: 14px 20px calc(24px + env(safe-area-inset-bottom, 0px));
+}
+
+.page h1 {
+  margin: 0;
+  font-size: 2.125rem;
+  font-weight: 900;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+}
+
+.page p {
+  margin: 10px 0 0;
+  color: #6b5d50;
+  font-size: 1.0625rem;
+  line-height: 1.45;
+}
+
+.types {
+  display: grid;
+  gap: 16px;
+}
+
+.types a {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 20px 22px;
+  border-radius: 30px;
+  background: #ddeedf;
+  font-size: 1.625rem;
+  font-weight: 900;
+  text-decoration: none;
+  transition: transform 120ms ease;
+}
+
+.types a:nth-child(even) {
+  background: #f8ddd3;
+}
+
+.types a:active {
+  transform: translateY(2px);
+}
+
+.types svg {
+  flex: none;
+  width: 84px;
+  height: 84px;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.signIn {
+  align-self: center;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: #08664f;
+  font-weight: 800;
+  text-decoration: underline 2px #52b69a;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.page a:focus-visible,
+.page button:focus-visible {
+  outline: 3px solid #08664f;
+  outline-offset: 2px;
+}
+
+@media (min-width: 700px) {
+  .types {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

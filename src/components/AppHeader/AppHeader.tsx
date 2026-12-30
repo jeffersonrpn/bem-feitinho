@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import ArrowBackIosNewRoundedIcon from "@mui/icons-material/ArrowBackIosNewRounded";
 
-import { signInWithGoogle } from "@/lib/supabase/sign-in";
+import { SignInButton } from "@/components/SignInButton";
 
 import styles from "./AppHeader.module.css";
 
@@ -43,14 +43,9 @@ export function AppHeader({ isAuthenticated, hasDevice }: AppHeaderProps) {
             <span className={hasDevice ? styles.connected : styles.dot} />
           </Link>
         ) : (
-          <button
-            type="button"
-            className={styles.login}
-            aria-label="Entrar com Google"
-            onClick={() => void signInWithGoogle()}
-          >
+          <SignInButton className={styles.login} label="Entrar com Google">
             Entrar
-          </button>
+          </SignInButton>
         )}
       </div>
     </header>

@@ -1,11 +1,11 @@
 import {
-  tattooCalculator,
-} from "./tattoo";
-import {
   crochetCalculator,
 } from "./crochet";
+import {
+  tattooCalculator,
+} from "./tattoo";
 
 export const calculators = [
-  tattooCalculator,
   crochetCalculator,
+  tattooCalculator,
 ];

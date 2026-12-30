@@ -1,11 +1,11 @@
-import { Container } from "@mui/material";
+import { Welcome } from "@/components/Welcome/Welcome";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
-import { CalculatorSelector } from "@/components/Price/CalculatorSelector";
+export default async function CalculatorSelectionPage() {
+  const supabase = await createSupabaseServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
 
-export default function CalculatorSelectionPage() {
-  return (
-    <Container maxWidth="sm" sx={{ pt: 2, pb: 4 }}>
-      <CalculatorSelector />
-    </Container>
-  );
+  return <Welcome isAuthenticated={Boolean(user)} />;
 }

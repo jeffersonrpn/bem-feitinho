@@ -1,19 +1,9 @@
-import {
-  Alert,
-  Box,
-  Button,
-  Card,
-  CardContent,
-  Container,
-  Stack,
-  Typography,
-} from "@mui/material";
-
-import { logoutAction } from "@/app/actions/auth";
+import { DevicePicture } from "@/components/Device/DevicePicture";
+import { DeviceScreen } from "@/components/Device/DeviceScreen";
+import styles from "@/components/Device/device.module.css";
+import { SignInButton } from "@/components/SignInButton";
+import { PAIRING_CODE_TTL_MS } from "@/lib/assistant/credentials";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-
-import { DisconnectDeviceButton } from "./DisconnectDeviceButton";
-import { PairingCode } from "./PairingCode";
 
 export const dynamic = "force-dynamic";
 
@@ -25,75 +15,28 @@ export default async function AssistantPage() {
 
   if (!user) {
     return (
-      <Container maxWidth="sm" className="history-page">
-        <Typography variant="h2" component="h1">
-          Assistente
-        </Typography>
-        <Typography color="text.secondary" sx={{ mt: 0.75 }}>
-          Entre com o Google para conectar o seu aparelho.
-        </Typography>
-      </Container>
+      <main className={styles.page}>
+        <h1>Conecte o seu gatinho</h1>
+        <DevicePicture />
+        <p>Entre na sua conta para ver aqui o tempo que você marca nele.</p>
+        <SignInButton className={styles.main}>Entrar com Google</SignInButton>
+      </main>
     );
   }
 
-  const { data: devices, error } = await supabase
+  const { data: devices } = await supabase
     .from("assistant_devices")
     .select("id, created_at")
     .order("created_at", { ascending: false });
 
   return (
-    <Container maxWidth="sm" className="history-page">
-      <Stack spacing={2}>
-        <Box>
-          <Typography variant="h2" component="h1">
-            Assistente
-          </Typography>
-          <Typography color="text.secondary" sx={{ mt: 0.5 }}>
-            Cronometre o trabalho no aparelho e use o tempo na calculadora.
-          </Typography>
-        </Box>
-
-        <PairingCode />
-
-        <Typography variant="h5" component="h2">
-          Aparelhos conectados
-        </Typography>
-
-        {error && (
-          <Alert severity="error">
-            Não foi possível carregar seus aparelhos.
-          </Alert>
-        )}
-
-        {devices?.length === 0 && (
-          <Typography color="text.secondary">
-            Nenhum aparelho conectado.
-          </Typography>
-        )}
-
-        {devices?.map((device) => (
-          <Card key={device.id}>
-            <CardContent>
-              <Typography>
-                Conectado em{" "}
-                {new Intl.DateTimeFormat("pt-BR", {
-                  dateStyle: "medium",
-                  timeStyle: "short",
-                  timeZone: "America/Sao_Paulo",
-                }).format(new Date(device.created_at))}
-              </Typography>
-              <DisconnectDeviceButton deviceId={device.id} />
-            </CardContent>
-          </Card>
-        ))}
-
-        <Box component="form" action={logoutAction} sx={{ pt: 2 }}>
-          <Typography color="text.secondary">
-            Você entrou como {user.user_metadata.name ?? user.email}.
-          </Typography>
-          <Button type="submit">Sair da conta</Button>
-        </Box>
-      </Stack>
-    </Container>
+    <DeviceScreen
+      devices={devices?.map((device) => ({
+        id: device.id,
+        connectedAt: device.created_at,
+      }))}
+      userName={user.user_metadata?.name ?? user.email ?? "você"}
+      codeMilliseconds={PAIRING_CODE_TTL_MS}
+    />
   );
 }
